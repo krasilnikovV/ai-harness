@@ -1,0 +1,6 @@
+interface:
+  display_name: "Test Audit"
+  short_description: "Audit backend test architecture and quality"
+
+policy:
+  allow_implicit_invocation: false
