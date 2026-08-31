@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+src_root="$HOME/.agents/skills"
+dst_root="$HOME/.claude/skills"
+
+mkdir -p "$dst_root"
+
+for skill_dir in "$src_root"/*; do
+    [[ -d "$skill_dir" ]] || continue
+    [[ -f "$skill_dir/SKILL.md" ]] || continue
+
+    name="$(basename "$skill_dir")"
+    dst="$dst_root/$name"
+
+    if [[ -e "$dst" && ! -L "$dst" ]]; then
+        echo "skip: $dst exists and is not a symlink" >&2
+        continue
+    fi
+
+    ln -sfn "$skill_dir" "$dst"
+    echo "linked: $name"
+done
