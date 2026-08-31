@@ -1,0 +1,6 @@
+interface:
+  display_name: "Grill Me"
+  short_description: "Stress-test a technical plan or design"
+
+policy:
+  allow_implicit_invocation: false
