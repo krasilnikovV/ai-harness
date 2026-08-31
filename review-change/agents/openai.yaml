@@ -1,0 +1,6 @@
+interface:
+  display_name: "Review Change"
+  short_description: "Review a diff for correctness and design"
+
+policy:
+  allow_implicit_invocation: false
