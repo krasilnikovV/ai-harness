@@ -1,12 +1,8 @@
 # AI Harness
 
-AI Harness is a project for managing the local environment of coding agents.
-The first building block is a library of reusable [Agent Skills](https://agentskills.io/specification)
-for Codex, Claude Code, and OpenCode. You choose which skills each agent can use.
-
-The skill library is available now. Installation is manual. The Harness CLI,
-synchronization, environment diagnostics, and management of instructions, MCP,
-hooks, and permissions are planned.
+A collection of reusable [Agent Skills](https://agentskills.io/specification)
+for Codex, Claude Code, and OpenCode on macOS and Linux. Pick a skill from the
+catalog and follow the [installation steps](#install-one-skill) for your agent.
 
 ## Skill catalog
 
@@ -96,14 +92,7 @@ paths and **Settings → AI → Skills** for IDE-managed and bundled skills.
   checkout. To remove the copy from discovery, move it out of those paths.
   Other installations of the same skill can still be discovered.
 
-## Repository layout and sources
+## Sources and licenses
 
-- `skills/` holds the skill catalog. Keep each skill's supporting files beside
-  its `SKILL.md`.
-- `bin/link-claude` is a legacy helper for a setup where skills already live in
-  `~/.agents/skills`. It links every skill in that folder and can replace
-  existing symlinks. Use the manual steps above for a selected skill from this
-  repository.
-- [SOURCES.md](SOURCES.md) records skill provenance.
-- [third-party/](third-party/) holds third-party license notices. The
-  repository-wide license is pending.
+See [SOURCES.md](SOURCES.md) for where the skills come from and
+[third-party/](third-party/) for third-party license notices.
