@@ -1,6 +1,7 @@
 ---
 name: diagnosing-bugs
 description: Systematically diagnose hard, unclear, intermittent, or performance bugs using reproducible evidence, minimisation, falsifiable hypotheses, instrumentation, and regression verification. Do not use the full workflow for trivial failures with an obvious verified cause.
+disable-model-invocation: true
 ---
 
 # Diagnosing Bugs

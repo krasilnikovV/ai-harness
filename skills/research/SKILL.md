@@ -1,6 +1,7 @@
 ---
 name: research
 description: Research technical questions that require current or authoritative external facts, documentation, specifications, source code, release notes, API behavior, or version-specific information. Prefer primary sources and cite concrete claims.
+disable-model-invocation: true
 ---
 
 # Technical Research

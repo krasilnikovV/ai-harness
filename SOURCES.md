@@ -32,10 +32,6 @@ Influenced by the two-axis review model in:
 - mattpocock/skills
 - skills/engineering/code-review
 
-## test-audit
-
-Locally maintained.
-
 ## handoff
 
 Inspired by:

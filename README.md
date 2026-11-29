@@ -17,7 +17,6 @@ hooks, and permissions are planned.
 | [handoff](skills/handoff/SKILL.md) | Record the state of a task for a fresh agent session. |
 | [research](skills/research/SKILL.md) | Verify technical claims against primary sources. |
 | [review-change](skills/review-change/SKILL.md) | Review changes for correctness, requirements, and test quality. |
-| [test-audit](skills/test-audit/SKILL.md) | Audit the structure and coverage of a backend test suite. |
 | [writing-for-agents](skills/writing-for-agents/SKILL.md) | Write concise instructions and skills for coding agents. |
 
 ## Install one skill
@@ -67,15 +66,31 @@ The commands refuse to overwrite an existing entry, including a broken symlink.
 If copying fails after the directory is created, move that partial directory
 outside the agent's discovery paths before retrying.
 
-## Verify, update, or remove
+## Use a skill on demand
 
-- Open a fresh agent session and check that the skill is available. Try
-  `$diagnosing-bugs` in Codex, `/diagnosing-bugs` in Claude Code, or
-  `@diagnosing-bugs` in OpenCode V2.
-- For Air, check the same skill in a new local session with the selected agent.
-  Air can also supply IDE-managed and bundled skills. Check both the agent's
-  discovery paths and **Settings → AI → Skills** if the result differs from
-  the terminal. [Air skills documentation](https://www.jetbrains.com/help/air/air-in-ides-extend-agent-capabilities.html)
+Each skill is configured for explicit invocation in Codex, Claude Code, and
+OpenCode V2. Open a fresh session after installing and invoke the skill when
+you need it. For example, after installing `review-change`:
+
+| Agent | Example |
+| --- | --- |
+| Codex | `$review-change Review the current diff` |
+| Claude Code | `/review-change Review the current diff` |
+| OpenCode V2 | `@review-change Review the current diff` |
+
+OpenCode V1 can discover installed skills automatically. For one-off use
+without installing a skill, ask the agent to read and follow the skill's
+`SKILL.md` from the checkout. The agent needs read access to that directory
+and its supporting files. [OpenCode V1 skill discovery](https://opencode.ai/v1/docs/skills/#understand-discovery)
+
+In Air, check that the selected agent can see the native installation in a
+new session. You can also attach an available skill to a request manually.
+If Air and the terminal show different skills, check the agent's discovery
+paths and **Settings → AI → Skills** for IDE-managed and bundled skills.
+[Air skills documentation](https://www.jetbrains.com/help/air/air-in-ides-extend-agent-capabilities.html)
+
+## Update or remove
+
 - To update a manually installed copy, move the old directory to a backup
   outside all skill discovery paths, then repeat the installation from the new
   checkout. To remove the copy from discovery, move it out of those paths.

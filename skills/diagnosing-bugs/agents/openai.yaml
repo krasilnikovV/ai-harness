@@ -1,0 +1,6 @@
+interface:
+  display_name: "Diagnosing Bugs"
+  short_description: "Investigate complex or hard-to-reproduce bugs"
+
+policy:
+  allow_implicit_invocation: false
