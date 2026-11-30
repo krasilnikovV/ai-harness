@@ -117,7 +117,7 @@ def test_pinned_skill_is_reproducible_and_does_not_run_scripts(source, tmp_path,
         assert not (home / "marker").exists()
         metadata = YAML(typ="safe").load(files["agents/openai.yaml"][0])
         assert metadata["interface"]["display_name"] == "Fixture"
-        assert metadata["policy"]["allow_implicit_invocation"] is False
+        assert metadata["policy"]["allow_implicit_invocation"] is True
         snapshots.append(files)
 
     assert snapshots[0] == snapshots[1]
@@ -131,6 +131,37 @@ def test_adds_metadata_when_absent(source, tmp_path):
     installed, _ = sync_skill(selection(repo, commit(repo)), tmp_path / "home")
     metadata = YAML(typ="safe").load((installed / "agents/openai.yaml").read_text())
     assert metadata == {"policy": {"allow_implicit_invocation": False}}
+
+
+def test_profile_invocation_policy(tmp_path):
+    profile = tmp_path / "profile.toml"
+    write_profile(profile)
+    with profile.open("a") as output:
+        output.write("allow_implicit_invocation = true\n")
+    assert read_profile(profile)[0].allow_implicit_invocation is True
+    profile.write_text(profile.read_text().replace("= true", '= "true"'))
+    with pytest.raises(SyncError, match="allow_implicit_invocation"):
+        read_profile(profile)
+
+
+def test_invocation_policy_switches_and_preserves_source(source, tmp_path):
+    repo, sha = source
+    home = tmp_path / "home"
+    other = selection(repo, sha, "skills/other")
+    def selected(value):
+        return SkillSelection(repo.as_uri(), SELECTED, sha, value)
+
+    for value, expected in [(None, True), (False, False), (True, True), (None, True)]:
+        results = sync_skills([selected(value), other], home)
+        metadata = YAML(typ="safe").load((results[0][0] / "agents/openai.yaml").read_text())
+        other_metadata = YAML(typ="safe").load((results[1][0] / "agents/openai.yaml").read_text())
+        assert metadata["policy"]["allow_implicit_invocation"] is expected
+        assert metadata["interface"]["display_name"] == "Fixture"
+        assert other_metadata["policy"]["allow_implicit_invocation"] is False
+        assert (results[0][0] / "assets/template.bin").read_bytes() == b"\x00\xff\r\n"
+        assert [item[1] for item in results] == [sha, sha]
+        assert sync_skills([selected(value), other], home) == results
+        assert len(list(results[0][0].parent.iterdir())) == 2
 
 
 @pytest.mark.parametrize("missing", ["commit", "directory"])

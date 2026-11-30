@@ -36,6 +36,12 @@ directory. Harness installs into `$HOME/.agents/skills`, reports the verified
 commit for each skill, and updates installations managed by Harness. In a fresh Codex session,
 select the skill with the `$` picker.
 
+To control automatic selection, add `allow_implicit_invocation = true` or
+`allow_implicit_invocation = false` to an individual `[[skills]]` entry and
+sync again. When the field is omitted, Harness preserves the source skill's
+setting, or uses manual invocation if the source has no setting. Open a fresh
+Codex session after syncing. Explicit invocation remains available in either mode.
+
 ### Install manually
 
 Use an existing checkout on macOS or Linux. Open a terminal in its root and

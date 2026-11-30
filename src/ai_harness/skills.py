@@ -24,6 +24,7 @@ class SkillSelection:
     url: str
     path: str
     sha: str | None = None
+    allow_implicit_invocation: bool | None = None
 
 
 def read_profile(path: Path) -> list[SkillSelection]:
@@ -39,9 +40,11 @@ def read_profile(path: Path) -> list[SkillSelection]:
     selections = []
     for entry in entries:
         if (not isinstance(entry, dict) or not {"url", "path"} <= entry.keys()
-                or entry.keys() - {"url", "path", "sha"}
-                or not all(isinstance(value, str) for value in entry.values())):
+                or entry.keys() - {"url", "path", "sha", "allow_implicit_invocation"}
+                or not all(isinstance(entry[key], str) for key in ("url", "path", "sha") if key in entry)):
             raise SyncError("The skill entry must contain string fields url, path and optional sha")
+        if "allow_implicit_invocation" in entry and not isinstance(entry["allow_implicit_invocation"], bool):
+            raise SyncError("allow_implicit_invocation must be a boolean")
         selection = SkillSelection(**entry)
         try:
             url = urlsplit(selection.url)
@@ -58,7 +61,8 @@ def read_profile(path: Path) -> list[SkillSelection]:
         if selection.sha is not None and not re.fullmatch(r"[0-9a-fA-F]{40}", selection.sha):
             raise SyncError("The skill sha must be a full 40-character Git commit SHA")
         selections.append(SkillSelection(selection.url, selection.path,
-                                         selection.sha.lower() if selection.sha else None))
+                                         selection.sha.lower() if selection.sha else None,
+                                         selection.allow_implicit_invocation))
     return selections
 
 
@@ -118,7 +122,7 @@ def _write_tree(repo: Path, env: dict[str, str], tree: str, staging: Path) -> No
         destination.chmod(0o755 if mode == b"100755" else 0o644)
 
 
-def _prepare_codex_skill(staging: Path) -> str:
+def _prepare_codex_skill(staging: Path, allow_implicit_invocation: bool | None) -> str:
     instructions = staging / "SKILL.md"
     if not instructions.is_file():
         raise SyncError("The selected directory has no SKILL.md file")
@@ -156,10 +160,14 @@ def _prepare_codex_skill(staging: Path) -> str:
             policy = {}
         if not isinstance(policy, MutableMapping):
             raise SyncError("policy in agents/openai.yaml must be a YAML mapping")
-        if policy.get("allow_implicit_invocation") is False:
+        source_value = policy.get("allow_implicit_invocation")
+        value = allow_implicit_invocation
+        if value is None:
+            value = source_value if isinstance(source_value, bool) else False
+        if source_value is value:
             return name
         policy = copy(policy)
-        policy["allow_implicit_invocation"] = False
+        policy["allow_implicit_invocation"] = value
         metadata["policy"] = policy
         metadata_path.parent.mkdir(exist_ok=True)
         with metadata_path.open("w", encoding="utf-8") as output:
@@ -219,7 +227,7 @@ def sync_skills(selections: list[SkillSelection], home: Path) -> list[tuple[Path
                 staging = temporary / f"skill-{index}"
                 staging.mkdir()
                 _write_tree(repo, env, tree, staging)
-                name = _prepare_codex_skill(staging)
+                name = _prepare_codex_skill(staging, selection.allow_implicit_invocation)
                 prepared.append((selection, sha, staging, name))
             except (SyncError, OSError, UnicodeError) as error:
                 raise SyncError(f"{selection.url} at {selection.sha or 'HEAD'} ({selection.path}): {error}") from error
