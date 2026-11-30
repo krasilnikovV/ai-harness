@@ -8,9 +8,18 @@ at a pinned Git commit. It includes `triage` and `wayfinder` and excludes
 
 ## Install the starter set
 
-With Git, Python 3.11 or newer, and uv installed, install Harness with
-`uv tool install .` from a checkout or `uv tool install /path/to/ai_harness-0.1.0-py3-none-any.whl`
-from a built wheel. Then run this command from any directory:
+With Git, Python 3.11 or newer, and uv installed, you can install Harness
+directly from GitHub without cloning the repository:
+
+```sh
+uv tool install 'git+https://github.com/OWNER/ai-harness.git'
+```
+
+Replace `OWNER` with the GitHub user or organization that owns the repository.
+You can also run `uv tool install .` from a checkout or install a built wheel
+with `uv tool install /path/to/ai_harness-0.1.0-py3-none-any.whl`.
+
+Then run this command from any directory:
 
 ```sh
 ai-harness skills sync
