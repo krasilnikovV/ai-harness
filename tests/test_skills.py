@@ -396,3 +396,98 @@ def test_legacy_state_reports_missing_baseline(source, tmp_path):
     assert ("baseline unavailable", installed, None) in report
     sync_skill(selection(repo, sha), home)
     assert "snapshot" in json.loads(state_path.read_text())["selected"]
+
+
+@pytest.mark.parametrize("failure", ["repository", "commit", "directory"])
+def test_cli_source_failure_preserves_set_and_retry(source, tmp_path, monkeypatch, failure):
+    from typer.testing import CliRunner
+    from ai_harness import cli, skills as skills_module
+
+    repo, initial = source
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    url = "https://example.org/skills.git"
+    broken_url = "https://example.org/broken.git"
+    initial_selections = [selection(repo, initial), selection(repo, initial, "skills/other")]
+    sync_skills(initial_selections, home)
+    installed = home / ".agents/skills"
+    manual = installed / "manual"
+    manual.mkdir()
+    (manual / "original").write_text("manual content")
+
+    (repo / SELECTED / "assets/template.bin").write_bytes(b"updated")
+    new = repo / "skills/manual"
+    new.mkdir()
+    (new / "SKILL.md").write_text("---\nname: manual\ndescription: Replacement.\n---\n")
+    missing = repo / "skills/recovered"
+    missing.mkdir()
+    (missing / "SKILL.md").write_text("---\nname: recovered\ndescription: Recovered.\n---\n")
+    recovered_sha = commit(repo)
+    git(repo, "reset", "--hard", initial)
+    # Keep the recovery commit outside the published repository until needed.
+    (repo / SELECTED / "assets/template.bin").write_bytes(b"updated")
+    new.mkdir()
+    (new / "SKILL.md").write_text("---\nname: manual\ndescription: Replacement.\n---\n")
+    updated_sha = commit(repo)
+    git(repo, "branch", "recovery", recovered_sha)
+
+    requested = recovered_sha if failure == "commit" else None
+    profile = tmp_path / "profile.toml"
+    profile.write_text(
+        f'[[skills]]\nurl = "{url}"\npath = "{SELECTED}"\nsha = "{updated_sha}"\n'
+        f'[[skills]]\nurl = "{url}"\npath = "skills/manual"\nsha = "{updated_sha}"\n'
+        f'[[skills]]\nurl = "{broken_url}"\npath = "skills/recovered"\n'
+        + (f'sha = "{requested}"\n' if requested else "")
+    )
+    published = tmp_path / "published.git"
+    subprocess.run(["git", "clone", "--bare", str(repo), str(published)], check=True, capture_output=True)
+    git(published, "branch", "-D", "recovery")
+    git(published, "reflog", "expire", "--expire=now", "--all")
+    git(published, "gc", "--prune=now")
+    available = failure != "repository"
+    original_git = skills_module._git
+
+    def local_git(repository, env, *args):
+        if args[0] == "fetch":
+            args = list(args)
+            source_index = args.index("--") + 1
+            source_url = args[source_index]
+            target = repo if source_url == url else published
+            if source_url == broken_url and not available:
+                target = tmp_path / "unavailable.git"
+            args[source_index] = target.as_uri()
+            env = dict(env, GIT_ALLOW_PROTOCOL="file")
+        return original_git(repository, env, *args)
+
+    monkeypatch.setattr(skills_module, "_git", local_git)
+    state = home / ".agents/.ai-harness-skills.json"
+    before_state = state.read_bytes()
+    before_skills = skills_module._snapshot(installed)
+    runner = CliRunner()
+    args = ["skills", "sync", "--profile", str(profile)]
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert broken_url in result.stderr
+    assert (requested or "HEAD") in result.stderr
+    assert "skills/recovered" in result.stderr
+    assert "fatal:" in result.stderr
+    assert skills_module._snapshot(installed) == before_skills
+    assert state.read_bytes() == before_state
+
+    available = True
+    git(published, "fetch", str(repo), "recovery:refs/heads/recovery")
+    git(published, "update-ref", "refs/heads/" + git(published, "symbolic-ref", "--short", "HEAD"), recovered_sha)
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    assert (installed / "selected/assets/template.bin").read_bytes() == b"updated"
+    assert not (installed / "other").exists()
+    assert (manual / "SKILL.md").exists()
+    assert not (manual / "original").exists()
+    assert (installed / "recovered/SKILL.md").exists()
+    import json
+    state_data = json.loads(state.read_text())
+    assert set(state_data) == {"selected", "manual", "recovered"}
+    assert state_data["selected"]["sha"] == updated_sha
+    assert state_data["manual"]["sha"] == updated_sha
+    assert state_data["recovered"]["sha"] == recovered_sha
