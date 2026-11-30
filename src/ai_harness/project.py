@@ -1,4 +1,6 @@
+import fcntl
 import os
+import re
 import stat
 import subprocess
 import tempfile
@@ -13,9 +15,20 @@ PRIVATE = ".private"
 INSTRUCTIONS = "AGENTS.md"
 LINK_TARGET = ".private/AGENTS.md"
 EXCLUSIONS = (b"/.private/", b"/AGENTS.md")
+POCOCK_CONFIG = "config/matt-pocock"
 DIRECTORIES = (
     "docs", "docs/adr", "docs/specs", "tickets", "plans",
-    "config", "config/matt-pocock",
+    "config", POCOCK_CONFIG,
+)
+SKILL_DOCS = {
+    "Issue tracker": "issue-tracker.md",
+    "Triage labels": "triage-labels.md",
+    "Domain docs": "domain.md",
+}
+SKILL_PATHS = tuple(f".private/{POCOCK_CONFIG}/{name}" for name in SKILL_DOCS.values())
+AGENT_SKILLS_BLOCK = "## Agent skills\n" + "".join(
+    f"\n### {heading}\n\nSee `{path}`.\n"
+    for heading, path in zip(SKILL_DOCS, SKILL_PATHS)
 )
 STARTER_FILES = {
     INSTRUCTIONS: """# Project instructions
@@ -28,9 +41,62 @@ Paths are relative to the project root.
 - Keep specifications in `.private/docs/specs/`, tickets in
   `.private/tickets/`, and work plans in `.private/plans/`.
 - Keep private context in the separate Git repository at `.private/`.
-""",
+
+""" + AGENT_SKILLS_BLOCK,
     "GLOSSARY.md": "# Glossary\n",
     "docs/architecture.md": "# Architecture\n",
+    f"{POCOCK_CONFIG}/issue-tracker.md": """# Issue tracker: Local Markdown
+
+Resolve all paths from the project root. Use the paths in this project configuration
+when a skill gives a different example path, including `.scratch/`.
+
+## Conventions
+
+- Publish each specification to `.private/docs/specs/<feature-slug>.md`.
+- Publish one implementation ticket per file at
+  `.private/tickets/<feature-slug>/<NN>-<slug>.md`. Create parent directories as needed.
+- Number tickets from `01` in dependency order. Use `Blocked by` near the top
+  to list blocker numbers or titles, or `None` if there are no blockers.
+- Record the triage state in `Status` near the top. New implementation tickets
+  use the value mapped to `ready-for-agent` in
+  `.private/config/matt-pocock/triage-labels.md` unless directed otherwise.
+- Fetch tickets by path or by number within the feature. Append comments under
+  `## Comments` in the relevant file.
+
+## Wayfinding operations
+
+- Store the map at `.private/tickets/<effort>/map.md`. Store each decision in
+  a child ticket at `.private/tickets/<effort>/<NN>-<slug>.md`, numbered from `01`.
+- Record the question in the ticket body and its `Type` near the top
+  (`research`, `prototype`, `grilling`, or `task`).
+- Record dependencies by ticket number in `Blocked by`. All blockers must
+  have `Status: resolved` before a ticket can be taken.
+- Find the frontier by scanning the effort directory for decision tickets with a
+  `Type` field that are open, unblocked, and unclaimed. Take the lowest number.
+- Claim the ticket by saving `Status: claimed` before working on it.
+- Resolve the ticket by adding an `## Answer` section and setting
+  `Status: resolved`. Add a short summary and link to the ticket in
+  the map's Decisions so far section.
+""",
+    f"{POCOCK_CONFIG}/domain.md": """# Domain docs
+
+Resolve all paths from the project root. This project uses one domain context
+by default. Read `.private/GLOSSARY.md` for terminology and relevant decisions
+in `.private/docs/adr/`. Record new terms and decisions in those locations.
+
+If the project uses multiple contexts and `.private/GLOSSARY-MAP.md` exists,
+read it first and follow its links to the relevant glossaries and ADRs.
+""",
+    f"{POCOCK_CONFIG}/triage-labels.md": """# Triage labels
+
+| State role | Local Status value |
+| --- | --- |
+| needs-triage | needs-triage |
+| needs-info | needs-info |
+| ready-for-agent | ready-for-agent |
+| ready-for-human | ready-for-human |
+| wontfix | wontfix |
+""",
 }
 
 
@@ -98,7 +164,34 @@ def _write_starter(path: Path, content: str) -> None:
         raise PrepareError(f"{path}: could not create starter file: {error}") from error
 
 
-def prepare_project(directory: Path) -> Path:
+def _ensure_agent_skills(instructions: Path) -> tuple[str, ...]:
+    # Lock across reading and appending so two prepares cannot add duplicate blocks.
+    with instructions.open("rb") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        original = stream.read()
+        block = re.search(
+            rb"(?m)^ {0,3}##[ \t]+Agent skills(?:[ \t]+#+)?[ \t]*\r?$[\s\S]*?"
+            rb"(?=^ {0,3}#{1,2}[ \t]|\Z)",
+            original,
+        )
+        if block:
+            return tuple(
+                path for path in SKILL_PATHS
+                if not re.search(
+                    rb"(?<![\w./-])" + re.escape(path.encode()) + rb"(?![\w./-])",
+                    block.group(),
+                )
+            )
+        newline = b"\r\n" if b"\r\n" in original else b"\n"
+        separator = b""
+        if original and not original.endswith(newline * 2):
+            separator = newline if original.endswith(b"\n") else newline * 2
+        with instructions.open("ab") as append_stream:
+            append_stream.write(separator + AGENT_SKILLS_BLOCK.encode().replace(b"\n", newline))
+    return ()
+
+
+def prepare_project(directory: Path) -> tuple[Path, tuple[str, ...]]:
     root = _git_path(directory, "--show-toplevel")
     git_dir = _git_path(root, "--absolute-git-dir")
     common_dir = _git_path(root, "--path-format=absolute", "--git-common-dir")
@@ -149,9 +242,10 @@ def prepare_project(directory: Path) -> Path:
         (private / name).mkdir(exist_ok=True)
     for name, content in STARTER_FILES.items():
         _write_starter(private / name, content)
+    missing_links = _ensure_agent_skills(private / INSTRUCTIONS)
     try:
         link.symlink_to(LINK_TARGET)
     except FileExistsError:
         if not link.is_symlink() or os.readlink(link) != LINK_TARGET:
             raise
-    return private
+    return private, missing_links

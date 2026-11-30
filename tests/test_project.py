@@ -8,6 +8,9 @@ from ai_harness import project
 from ai_harness.cli import app
 
 
+SKILL_DOCS = ("issue-tracker.md", "domain.md", "triage-labels.md")
+
+
 def git(directory, *args, check=True):
     return subprocess.run(
         ["git", "-C", str(directory), *args],
@@ -52,7 +55,27 @@ def test_prepare_from_subdirectory_keeps_private_context_out_of_main_index(repo,
     for path in ("docs/architecture.md", "docs/specs", "docs/adr", "GLOSSARY.md", "tickets", "plans"):
         assert f".private/{path}" in instructions
         assert (private / path).exists()
-    assert (private / "config/matt-pocock").is_dir()
+    assert instructions.count("## Agent skills") == 1
+    config = private / "config/matt-pocock"
+    for name in SKILL_DOCS:
+        assert f"`.private/config/matt-pocock/{name}`" in instructions
+        assert (config / name).is_file()
+    tracker = (config / "issue-tracker.md").read_text()
+    for convention in (
+        ".private/docs/specs/<feature-slug>.md",
+        ".private/tickets/<feature-slug>/<NN>-<slug>.md",
+        ".private/tickets/<effort>/map.md",
+        "Wayfinding operations",
+        "Blocked by",
+        "Status",
+    ):
+        assert convention in tracker
+    domain = (config / "domain.md").read_text()
+    assert ".private/GLOSSARY.md" in domain
+    assert ".private/docs/adr/" in domain
+    labels = (config / "triage-labels.md").read_text()
+    for role in ("needs-triage", "needs-info", "ready-for-agent", "ready-for-human", "wontfix"):
+        assert f"| {role} | {role} |" in labels
     assert git(private, "rev-parse", "--show-toplevel").stdout.strip() == str(private.resolve())
     assert git(private, "rev-parse", "--verify", "HEAD", check=False).returncode != 0
     assert git(private, "remote").stdout == ""
@@ -65,6 +88,8 @@ def test_prepare_from_subdirectory_keeps_private_context_out_of_main_index(repo,
     assert git(repo, "ls-files").stdout.splitlines() == ["src/example.py"]
     assert git(repo, "diff", "--cached", "--name-only").stdout.splitlines() == ["src/example.py"]
     assert "docs/specs/example.md" in git(private, "ls-files", "--others", "--exclude-standard").stdout
+    private_files = git(private, "ls-files", "--others", "--exclude-standard").stdout.splitlines()
+    assert all(f"config/matt-pocock/{name}" in private_files for name in SKILL_DOCS)
 
 
 def test_prepare_restores_missing_elements_and_preserves_existing_content(repo):
@@ -86,7 +111,10 @@ def test_prepare_restores_missing_elements_and_preserves_existing_content(repo):
     (private / "plans").rmdir()
     result = prepare()
     assert result.exit_code == 0, result.stderr
-    assert instructions.read_text() == "# Edited instructions\n"
+    appended = instructions.read_text()
+    assert appended.startswith("# Edited instructions\n\n## Agent skills\n")
+    assert prepare().exit_code == 0
+    assert instructions.read_text() == appended
     assert (private / "plans").is_dir()
 
     (private / "docs/architecture.md").write_text("# Edited architecture\n")
@@ -102,7 +130,37 @@ def test_prepare_restores_missing_elements_and_preserves_existing_content(repo):
     assert hook.stat().st_mode & 0o777 == 0o755
 
 
-@pytest.mark.parametrize("conflict", ["tracked", "file", "link", "tracked private"])
+def test_prepare_preserves_custom_skill_settings_and_warns_about_missing_links(repo):
+    assert prepare().exit_code == 0
+    private = repo / ".private"
+    instructions = private / "AGENTS.md"
+    custom = (
+        b"# Edited instructions\r\n\r\n## Agent skills\r\n\r\n"
+        b"### Issue tracker\r\n\r\n[Tracker](.private/config/matt-pocock/issue-tracker.md)\r\n"
+        b"\r\n## Other section\r\n\r\nSee `.private/config/matt-pocock/domain.md`.\r\n"
+    )
+    instructions.write_bytes(custom)
+    config = private / "config/matt-pocock"
+    tracker = config / "issue-tracker.md"
+    tracker.write_text("# External tracker\n\nUse the team's private tracker.\n")
+    labels = config / "triage-labels.md"
+    original_labels = labels.read_bytes()
+    labels.unlink()
+
+    result = prepare()
+
+    assert result.exit_code == 0, result.stderr
+    assert "Prepared private context" in result.stdout
+    assert "missing links" in result.stderr
+    assert ".private/config/matt-pocock/triage-labels.md" in result.stderr
+    assert ".private/config/matt-pocock/domain.md" in result.stderr
+    assert "issue-tracker.md" not in result.stderr
+    assert instructions.read_bytes() == custom
+    assert tracker.read_text() == "# External tracker\n\nUse the team's private tracker.\n"
+    assert labels.read_bytes() == original_labels
+
+
+@pytest.mark.parametrize("conflict", ["tracked", "file", "link", "tracked private", "config"])
 def test_prepare_rejects_conflicts_before_writing(repo, conflict):
     exclude = repo / ".git/info/exclude"
     exclude.parent.mkdir()
@@ -110,11 +168,14 @@ def test_prepare_rejects_conflicts_before_writing(repo, conflict):
     if conflict == "tracked private":
         (repo / ".private").mkdir()
         path = repo / ".private/tracked.md"
+    elif conflict == "config":
+        path = repo / ".private/config/matt-pocock/domain.md"
+        path.mkdir(parents=True)
     else:
         path = repo / "AGENTS.md"
     if conflict == "link":
         path.symlink_to("missing.md")
-    else:
+    elif conflict != "config":
         path.write_text("original\n")
     if conflict.startswith("tracked"):
         git(repo, "add", str(path))
@@ -130,6 +191,8 @@ def test_prepare_rejects_conflicts_before_writing(repo, conflict):
     assert not (repo / ".private/.git").exists()
     if conflict == "link":
         assert os.readlink(path) == "missing.md"
+    elif conflict == "config":
+        assert path.is_dir()
     else:
         assert path.read_text() == "original\n"
 
