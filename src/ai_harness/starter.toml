@@ -1,10 +1,25 @@
-# Planning, implementation, review, retrospective and handoff from mattpocock/skills v1.3.2.
+# Engineering and productivity skills from mattpocock/skills v1.3.2.
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/ask-matt"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
 
 [[skills]]
 url = "https://github.com/mattpocock/skills.git"
 path = "skills/engineering/code-review"
 sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
 allow_implicit_invocation = true
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/codebase-design"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/diagnosing-bugs"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
 
 [[skills]]
 url = "https://github.com/mattpocock/skills.git"
@@ -26,13 +41,32 @@ allow_implicit_invocation = false
 
 [[skills]]
 url = "https://github.com/mattpocock/skills.git"
-path = "skills/engineering/retro"
+path = "skills/engineering/implement"
 sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
-allow_implicit_invocation = false
 
 [[skills]]
 url = "https://github.com/mattpocock/skills.git"
-path = "skills/engineering/setup-matt-pocock-skills"
+path = "skills/engineering/improve-codebase-architecture"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/pr"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/prototype"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/research"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/retro"
 sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
 allow_implicit_invocation = false
 
@@ -56,6 +90,21 @@ allow_implicit_invocation = false
 
 [[skills]]
 url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/triage"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/wayfinder"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/wizard"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
 path = "skills/productivity/grill-me"
 sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
 allow_implicit_invocation = false
@@ -71,6 +120,21 @@ url = "https://github.com/mattpocock/skills.git"
 path = "skills/productivity/handoff"
 sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
 allow_implicit_invocation = false
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/productivity/teach"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/productivity/to-questionnaire"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/productivity/wait-what"
+sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
 
 [[skills]]
 url = "https://github.com/mattpocock/skills.git"

@@ -24,26 +24,38 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
     def install(selection, home, *, dry_run, report):
         assert home == tmp_path
         assert dry_run
-        assert len({skill.path for skill in selection}) == len(selection) == 13
+        expected = {
+            "skills/engineering/ask-matt": None,
+            "skills/engineering/code-review": True,
+            "skills/engineering/codebase-design": None,
+            "skills/engineering/diagnosing-bugs": None,
+            "skills/engineering/domain-modeling": True,
+            "skills/engineering/grill-with-docs": False,
+            "skills/engineering/implement-spec": False,
+            "skills/engineering/implement": None,
+            "skills/engineering/improve-codebase-architecture": None,
+            "skills/engineering/pr": None,
+            "skills/engineering/prototype": None,
+            "skills/engineering/research": None,
+            "skills/engineering/retro": False,
+            "skills/engineering/tdd": True,
+            "skills/engineering/to-spec": False,
+            "skills/engineering/to-tickets": False,
+            "skills/engineering/triage": None,
+            "skills/engineering/wayfinder": None,
+            "skills/engineering/wizard": None,
+            "skills/productivity/grill-me": False,
+            "skills/productivity/grilling": True,
+            "skills/productivity/handoff": False,
+            "skills/productivity/teach": None,
+            "skills/productivity/to-questionnaire": None,
+            "skills/productivity/wait-what": None,
+            "skills/productivity/writing-for-agents": True,
+        }
+        assert len(selection) == len(expected) == 26
         assert {skill.url for skill in selection} == {"https://github.com/mattpocock/skills.git"}
         assert {skill.sha for skill in selection} == {"d1478fcb140db0b93c0c8df17bcfd311844749d0"}
-        assert {
-            Path(skill.path).name: skill.allow_implicit_invocation for skill in selection
-        } == {
-            "code-review": True,
-            "domain-modeling": True,
-            "grill-me": False,
-            "grill-with-docs": False,
-            "grilling": True,
-            "handoff": False,
-            "implement-spec": False,
-            "retro": False,
-            "setup-matt-pocock-skills": False,
-            "tdd": True,
-            "to-spec": False,
-            "to-tickets": False,
-            "writing-for-agents": True,
-        }
+        assert {skill.path: skill.allow_implicit_invocation for skill in selection} == expected
         return []
 
     monkeypatch.setattr(cli, "sync_skills", install)
