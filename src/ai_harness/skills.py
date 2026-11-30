@@ -1,4 +1,6 @@
 import fcntl
+import json
+import shutil
 import os
 import re
 import subprocess
@@ -21,49 +23,43 @@ class SyncError(Exception):
 class SkillSelection:
     url: str
     path: str
-    sha: str
+    sha: str | None = None
 
 
-def read_profile(path: Path) -> SkillSelection:
+def read_profile(path: Path) -> list[SkillSelection]:
     try:
         with path.open("rb") as profile:
             data = tomllib.load(profile)
     except ValueError as error:
         raise SyncError(f"Invalid TOML profile: {path}") from error
 
-    skills = data.get("skills")
-    if not isinstance(skills, list) or len(skills) != 1:
-        raise SyncError("The profile must contain exactly one [[skills]] entry")
-    entry = skills[0]
-    if (
-        not isinstance(entry, dict)
-        or entry.keys() != {"url", "path", "sha"}
-        or not all(isinstance(value, str) for value in entry.values())
-    ):
-        raise SyncError("The skill entry must contain string fields url, path and sha")
-    selection = SkillSelection(**entry)
-    try:
-        url = urlsplit(selection.url)
-        valid_url = (
-            url.scheme == "https"
-            and url.hostname
-            and url.username is None
-            and url.path not in ("", "/")
-            and not url.query
-            and not url.fragment
-            and not any(char.isspace() or ord(char) < 32 for char in selection.url)
-        )
-        # Parsing the port also checks for malformed or out-of-range values.
-        url.port
-    except ValueError:
-        valid_url = False
-    if not valid_url:
-        raise SyncError("The skill URL must be a public HTTPS Git URL without credentials")
-    if not _safe_path(selection.path):
-        raise SyncError("The skill path must be a relative Git directory path")
-    if not re.fullmatch(r"[0-9a-fA-F]{40}", selection.sha):
-        raise SyncError("The skill sha must be a full 40-character Git commit SHA")
-    return SkillSelection(selection.url, selection.path, selection.sha.lower())
+    entries = data.get("skills")
+    if not isinstance(entries, list) or not entries:
+        raise SyncError("The profile must contain at least one [[skills]] entry")
+    selections = []
+    for entry in entries:
+        if (not isinstance(entry, dict) or not {"url", "path"} <= entry.keys()
+                or entry.keys() - {"url", "path", "sha"}
+                or not all(isinstance(value, str) for value in entry.values())):
+            raise SyncError("The skill entry must contain string fields url, path and optional sha")
+        selection = SkillSelection(**entry)
+        try:
+            url = urlsplit(selection.url)
+            valid_url = (url.scheme == "https" and url.hostname and url.username is None
+                         and url.path not in ("", "/") and not url.query and not url.fragment
+                         and not any(char.isspace() or ord(char) < 32 for char in selection.url))
+            url.port
+        except ValueError:
+            valid_url = False
+        if not valid_url:
+            raise SyncError("The skill URL must be a public HTTPS Git URL without credentials")
+        if not _safe_path(selection.path):
+            raise SyncError("The skill path must be a relative Git directory path")
+        if selection.sha is not None and not re.fullmatch(r"[0-9a-fA-F]{40}", selection.sha):
+            raise SyncError("The skill sha must be a full 40-character Git commit SHA")
+        selections.append(SkillSelection(selection.url, selection.path,
+                                         selection.sha.lower() if selection.sha else None))
+    return selections
 
 
 def _safe_path(path: str) -> bool:
@@ -173,42 +169,114 @@ def _prepare_codex_skill(staging: Path) -> str:
     return name
 
 
-def sync_skill(selection: SkillSelection, home: Path) -> tuple[Path, str]:
-    agents = home / ".agents"
-    try:
-        with tempfile.TemporaryDirectory(prefix="ai-harness-git-") as temp:
-            repo = Path(temp)
-            env = _git_env(selection.url)
-            _git(repo, env, "init", "--bare", "--object-format=sha1", "--template=")
-            _git(
-                repo, env, "fetch", "--no-tags", "--no-recurse-submodules", "--depth=1",
-                "--", selection.url, selection.sha,
-            )
-            sha = _git(repo, env, "rev-parse", "--verify", "FETCH_HEAD").decode("ascii").strip()
-            if sha != selection.sha or _git(repo, env, "cat-file", "-t", sha) != b"commit\n":
-                raise SyncError("Git did not return the requested commit")
-            tree = f"{sha}:{selection.path}"
-            if _git(repo, env, "cat-file", "-t", tree) != b"tree\n":
-                raise SyncError("The selected path is not a Git directory")
+def _same_tree(left: Path, right: Path) -> bool:
+    def snapshot(root: Path) -> dict:
+        result = {}
+        for path in root.rglob("*"):
+            relative = str(path.relative_to(root))
+            if path.is_symlink():
+                return {"invalid": object()}
+            if path.is_dir():
+                result[relative] = None
+            elif path.is_file():
+                result[relative] = (path.read_bytes(), bool(path.stat().st_mode & 0o111))
+            else:
+                return {"invalid": object()}
+        return result
+    return snapshot(left) == snapshot(right)
 
-            agents.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(prefix=".ai-harness-", dir=agents) as temp_stage:
-                staging = Path(temp_stage) / "skill"
+
+def sync_skills(selections: list[SkillSelection], home: Path) -> list[tuple[Path, str]]:
+    agents = home / ".agents"
+    agents.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".ai-harness-", dir=agents) as temp:
+        temporary = Path(temp)
+        repositories = {}
+        heads = {}
+        prepared = []
+        for index, selection in enumerate(selections):
+            try:
+                if selection.url not in repositories:
+                    repo = temporary / f"repo-{len(repositories)}"
+                    repo.mkdir()
+                    env = _git_env(selection.url)
+                    _git(repo, env, "init", "--bare", "--object-format=sha1", "--template=")
+                    repositories[selection.url] = (repo, env)
+                repo, env = repositories[selection.url]
+                if selection.sha is None and selection.url in heads:
+                    sha = heads[selection.url]
+                else:
+                    revision = selection.sha or "HEAD"
+                    _git(repo, env, "fetch", "--no-tags", "--no-recurse-submodules", "--depth=1", "--", selection.url, revision)
+                    sha = _git(repo, env, "rev-parse", "--verify", "FETCH_HEAD").decode("ascii").strip()
+                    if (selection.sha and sha != selection.sha) or _git(repo, env, "cat-file", "-t", sha) != b"commit\n":
+                        raise SyncError("Git did not return the requested commit")
+                    if selection.sha is None:
+                        heads[selection.url] = sha
+                tree = f"{sha}:{selection.path}"
+                if _git(repo, env, "cat-file", "-t", tree) != b"tree\n":
+                    raise SyncError("The selected path is not a Git directory")
+                staging = temporary / f"skill-{index}"
                 staging.mkdir()
                 _write_tree(repo, env, tree, staging)
                 name = _prepare_codex_skill(staging)
-                # Serialize competing Harness installs before checking and publishing the target.
-                lock = os.open(agents, os.O_RDONLY | os.O_DIRECTORY)
-                try:
-                    fcntl.flock(lock, fcntl.LOCK_EX)
-                    skills = agents / "skills"
-                    skills.mkdir(exist_ok=True)
-                    destination = skills / name
-                    if os.path.lexists(destination):
-                        raise SyncError(f"Installation path is already occupied: {destination}")
+                prepared.append((selection, sha, staging, name))
+            except (SyncError, OSError, UnicodeError) as error:
+                raise SyncError(f"{selection.url} at {selection.sha or 'HEAD'} ({selection.path}): {error}") from error
+
+        lock = os.open(agents, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            skills = agents / "skills"
+            skills.mkdir(exist_ok=True)
+            state_path = agents / ".ai-harness-skills.json"
+            try:
+                state = json.loads(state_path.read_text()) if state_path.exists() else {}
+                if not isinstance(state, dict):
+                    raise ValueError("expected an object")
+            except (ValueError, OSError) as error:
+                raise SyncError(f"Cannot read installation state: {error}") from error
+            names = [item[3] for item in prepared]
+            if len(names) != len(set(names)):
+                raise SyncError("Multiple skills have the same installation name")
+            changes = []
+            new_state = state.copy()
+            for selection, sha, staging, name in prepared:
+                destination = skills / name
+                owner = state.get(name)
+                if owner is not None and (not isinstance(owner, dict) or owner.get("url") != selection.url or owner.get("path") != selection.path):
+                    raise SyncError(f"Installation path is already occupied: {destination}")
+                exists = os.path.lexists(destination)
+                if exists and (destination.is_symlink() or not destination.is_dir()):
+                    raise SyncError(f"Installation path is already occupied: {destination}")
+                same = exists and _same_tree(destination, staging)
+                if exists and owner is None and not same:
+                    raise SyncError(f"Installation path is already occupied: {destination}")
+                if not same:
+                    changes.append((destination, staging))
+                new_state[name] = {"url": selection.url, "path": selection.path, "sha": sha}
+            state_temp = temporary / "state.json"
+            state_temp.write_text(json.dumps(new_state, indent=2) + "\n")
+            applied = []
+            try:
+                for index, (destination, staging) in enumerate(changes):
+                    backup = temporary / f"backup-{index}"
+                    if destination.exists():
+                        destination.rename(backup)
+                    applied.append((destination, backup))
                     staging.rename(destination)
-                finally:
-                    os.close(lock)
-    except (SyncError, OSError, UnicodeError) as error:
-        raise SyncError(f"{selection.url} at {selection.sha} ({selection.path}): {error}") from error
-    return destination, sha
+                os.replace(state_temp, state_path)
+            except OSError:
+                for destination, backup in reversed(applied):
+                    if destination.exists():
+                        shutil.rmtree(destination)
+                    if backup.exists():
+                        backup.rename(destination)
+                raise
+            return [(skills / name, sha) for _, sha, _, name in prepared]
+        finally:
+            os.close(lock)
+
+
+def sync_skill(selection: SkillSelection, home: Path) -> tuple[Path, str]:
+    return sync_skills([selection], home)[0]

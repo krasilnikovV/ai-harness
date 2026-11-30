@@ -20,7 +20,7 @@ catalog and follow the [installation steps](#install-one-skill) for your agent.
 ### Install a pinned Codex skill with Harness
 
 With Git, Python 3.11 or newer, and uv installed, run `uv tool install .` from
-this checkout. Save a personal TOML profile outside the checkout with one entry.
+this checkout. Save a personal TOML profile outside the checkout with one or more entries.
 
 ```toml
 [[skills]]
@@ -30,9 +30,10 @@ sha = "0123456789abcdef0123456789abcdef01234567"
 ```
 
 Replace these values with a public Git URL, the skill directory, and its full
-commit SHA. Run `ai-harness skills sync --profile /path/to/profile.toml` from any
+commit SHA. Omit `sha` to follow the source’s default branch. Add further
+`[[skills]]` entries to install multiple skills. Run `ai-harness skills sync --profile /path/to/profile.toml` from any
 directory. Harness installs into `$HOME/.agents/skills`, reports the verified
-commit, and stops if the destination already exists. In a fresh Codex session,
+commit for each skill, and updates installations managed by Harness. In a fresh Codex session,
 select the skill with the `$` picker.
 
 ### Install manually

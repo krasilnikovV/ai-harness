@@ -15,7 +15,7 @@ def test_sync_help_lists_profile():
     result = runner.invoke(cli.app, ["skills", "sync", "--help"])
     assert result.exit_code == 0
     assert "--profile" in result.stdout
-    assert "Install the Codex skill pinned in a profile" in result.stdout
+    assert "Install the Codex skills selected in a profile" in result.stdout
 
 
 def test_sync_requires_profile():
@@ -36,7 +36,7 @@ def test_invalid_profile_reports_error_on_stderr(tmp_path, terminal):
     )
     assert result.exit_code == 1
     assert result.stdout == ""
-    assert "The profile must contain exactly one [[skills]] entry" in result.stderr
+    assert "The profile must contain at least one [[skills]] entry" in result.stderr
     if terminal:
         assert "Installation failed" in result.stderr
     else:
@@ -53,11 +53,11 @@ def test_sync_reports_verified_commit(tmp_path, monkeypatch, terminal):
     monkeypatch.setenv("HOME", str(tmp_path))
 
     def install(selection, home):
-        assert selection == SkillSelection(url, "skills/demo", sha)
+        assert selection == [SkillSelection(url, "skills/demo", sha)]
         assert home == tmp_path
-        return destination, sha
+        return [(destination, sha)]
 
-    monkeypatch.setattr(cli, "sync_skill", install)
+    monkeypatch.setattr(cli, "sync_skills", install)
     result = runner.invoke(
         cli.app,
         ["skills", "sync", "--profile", str(profile)],

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from ruamel.yaml import YAML
 
-from ai_harness.skills import SkillSelection, SyncError, read_profile, sync_skill
+from ai_harness.skills import SkillSelection, SyncError, read_profile, sync_skill, sync_skills
 
 
 SOURCE_URL = "https://example.org/skills.git"
@@ -36,7 +36,7 @@ def test_rejects_invalid_profile(tmp_path, url, path, sha):
 def test_normalizes_full_sha(tmp_path):
     profile = tmp_path / "profile.toml"
     write_profile(profile)
-    assert read_profile(profile) == SkillSelection(SOURCE_URL, SELECTED, "a" * 40)
+    assert read_profile(profile) == [SkillSelection(SOURCE_URL, SELECTED, "a" * 40)]
 
 
 def git(repo, *args):
@@ -195,3 +195,50 @@ def test_dangling_symlink_is_preserved(source, tmp_path):
         sync_skill(selection(repo, pinned), home)
 
     assert destination.readlink() == Path("missing")
+
+
+def test_multiple_skills_follow_head_and_roll_back(source, tmp_path):
+    repo, first = source
+    git(repo, "branch", "-m", "development")
+    home = tmp_path / "home"
+    pinned = selection(repo, first)
+    floating = selection(repo, None, "skills/other")
+    results = sync_skills([pinned, floating], home)
+    assert [sha for _, sha in results] == [first, first]
+    (repo / SELECTED / "assets/template.bin").write_bytes(b"updated")
+    (repo / "skills/other/SKILL.md").write_text("---\nname: other\ndescription: Updated.\n---\n")
+    second = commit(repo)
+    results = sync_skills([pinned, floating], home)
+    assert [sha for _, sha in results] == [first, second]
+    assert (results[0][0] / "assets/template.bin").read_bytes() == b"\x00\xff\r\n"
+    assert "Updated" in (results[1][0] / "SKILL.md").read_text()
+    results = sync_skills([selection(repo, second), floating], home)
+    assert (results[0][0] / "assets/template.bin").read_bytes() == b"updated"
+    results = sync_skills([pinned, floating], home)
+    assert (results[0][0] / "assets/template.bin").read_bytes() == b"\x00\xff\r\n"
+    assert sync_skills([pinned, floating], home) == results
+    assert len(list((home / ".agents/skills").iterdir())) == 2
+
+
+def test_adopts_identical_legacy_installation(source, tmp_path):
+    repo, sha = source
+    home = tmp_path / "home"
+    installed, _ = sync_skill(selection(repo, sha), home)
+    (home / ".agents/.ai-harness-skills.json").unlink()
+    assert sync_skill(selection(repo, sha), home)[0] == installed
+    (repo / SELECTED / "assets/template.bin").write_bytes(b"new")
+    updated = commit(repo)
+    sync_skill(selection(repo, updated), home)
+    assert (installed / "assets/template.bin").read_bytes() == b"new"
+
+
+def test_failed_second_selection_preserves_first(source, tmp_path):
+    repo, sha = source
+    home = tmp_path / "home"
+    installed, _ = sync_skill(selection(repo, sha), home)
+    before = (installed / "assets/template.bin").read_bytes()
+    (repo / SELECTED / "assets/template.bin").write_bytes(b"new")
+    updated = commit(repo)
+    with pytest.raises(SyncError):
+        sync_skills([selection(repo, updated), selection(repo, updated, "missing")], home)
+    assert (installed / "assets/template.bin").read_bytes() == before

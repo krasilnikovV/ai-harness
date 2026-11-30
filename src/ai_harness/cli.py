@@ -7,7 +7,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from .skills import SyncError, read_profile, sync_skill
+from .skills import SyncError, read_profile, sync_skills
 
 app = typer.Typer(
     help="Restore a personal coding agent environment.",
@@ -21,10 +21,10 @@ app.add_typer(skills, name="skills")
 
 @skills.command()
 def sync(profile: Annotated[Path, typer.Option(help="Path to your personal TOML profile.")]) -> None:
-    """Install the Codex skill pinned in a profile."""
+    """Install the Codex skills selected in a profile."""
     try:
         selection = read_profile(profile)
-        destination, sha = sync_skill(selection, Path.home())
+        results = sync_skills(selection, Path.home())
     except (SyncError, OSError, RuntimeError) as error:
         console = Console(stderr=True)
         if console.is_terminal:
@@ -34,13 +34,14 @@ def sync(profile: Annotated[Path, typer.Option(help="Path to your personal TOML 
         raise typer.Exit(code=1) from error
 
     console = Console()
-    if console.is_terminal:
-        details = Table.grid(padding=(0, 2))
-        details.add_column(style="bold")
-        details.add_column(overflow="fold")
-        details.add_row("Skill", Text(destination.name))
-        details.add_row("Path", Text(str(destination)))
-        details.add_row("Commit", Text(sha))
-        console.print(Panel(details, title="Codex skill installed", border_style="green"))
-    else:
-        console.print(Text(f"Installed {destination.name} at {destination} (commit {sha})"), soft_wrap=True)
+    for destination, sha in results:
+        if console.is_terminal:
+            details = Table.grid(padding=(0, 2))
+            details.add_column(style="bold")
+            details.add_column(overflow="fold")
+            details.add_row("Skill", Text(destination.name))
+            details.add_row("Path", Text(str(destination)))
+            details.add_row("Commit", Text(sha))
+            console.print(Panel(details, title="Codex skill installed", border_style="green"))
+        else:
+            console.print(Text(f"Installed {destination.name} at {destination} (commit {sha})"), soft_wrap=True)
