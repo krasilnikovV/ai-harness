@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-harness"
+version = "0.1.0"
+description = "Restore a personal coding agent environment"
+requires-python = ">=3.11"
+dependencies = ["ruamel.yaml>=0.18.6,<0.20"]
+
+[project.scripts]
+ai-harness = "ai_harness.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

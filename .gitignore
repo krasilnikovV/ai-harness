@@ -2,3 +2,16 @@
 /.idea/
 *.swp
 *.swo
+
+# Python bytecode and development caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Python virtual environments and build artifacts
+.venv/
+*.egg-info/
+/build/
+/dist/
