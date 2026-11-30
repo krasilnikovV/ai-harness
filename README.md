@@ -1,7 +1,8 @@
 # AI Harness
 
-Restore a user-level Codex CLI skill set on macOS or Linux. Harness installs
-the full engineering and productivity set from
+Restore a user-level Codex CLI skill set on macOS or Linux. The starter profile
+installs skills for planning, implementation, review, retrospectives, and
+handoffs from
 [Matt Pocock's skills v1.3.2](https://github.com/mattpocock/skills/tree/v1.3.2)
 at a pinned Git commit.
 
@@ -17,7 +18,10 @@ ai-harness skills sync
 
 Harness fetches the skills from public Git, installs them in
 `$HOME/.agents/skills`, and reports the commit for each skill. Open a fresh
-Codex session and select a skill from the `$` picker.
+Codex session to select a skill from the `$` picker. Codex can also choose
+`code-review`, `domain-modeling`, `grilling`, `tdd`, and `writing-for-agents`
+based on the task. Use `$setup-matt-pocock-skills` to configure a project's issue
+tracker for the spec, ticket, implementation, and review workflows.
 
 ## Use a personal profile
 
