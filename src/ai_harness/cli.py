@@ -7,6 +7,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from .project import PrepareError, prepare_project
 from .skills import SyncError, read_profile, select_profile, sync_skills
 
 app = typer.Typer(
@@ -17,6 +18,19 @@ app = typer.Typer(
 )
 skills = typer.Typer(help="Manage the personal skill set.", no_args_is_help=True)
 app.add_typer(skills, name="skills")
+project = typer.Typer(help="Manage private project context.", no_args_is_help=True)
+app.add_typer(project, name="project")
+
+
+@project.command()
+def prepare() -> None:
+    """Prepare private context in the current Git project."""
+    try:
+        destination = prepare_project(Path.cwd())
+    except (PrepareError, OSError) as error:
+        Console(stderr=True).print(Text(f"ai-harness: {error}"), soft_wrap=True)
+        raise typer.Exit(code=1) from error
+    Console().print(Text(f"Prepared private context at {destination}"), soft_wrap=True)
 
 
 @skills.command()
