@@ -7,10 +7,17 @@ name = "ai-harness"
 version = "0.1.0"
 description = "Restore a personal coding agent environment"
 requires-python = ">=3.11"
-dependencies = ["ruamel.yaml>=0.18.6,<0.20"]
+dependencies = [
+    "rich>=14,<16",
+    "ruamel.yaml>=0.18.6,<0.20",
+    "typer>=0.26,<1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.4,<10"]
 
 [project.scripts]
-ai-harness = "ai_harness.cli:main"
+ai-harness = "ai_harness.cli:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]

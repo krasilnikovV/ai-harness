@@ -1,162 +1,197 @@
 import os
 import stat
 import subprocess
-import tempfile
-import unittest
 from pathlib import Path
-from unittest.mock import patch
 
+import pytest
 from ruamel.yaml import YAML
 
 from ai_harness.skills import SkillSelection, SyncError, read_profile, sync_skill
 
 
-class ProfileTests(unittest.TestCase):
-    def test_profile_requires_a_public_url_a_relative_path_and_a_full_sha(self):
-        with tempfile.TemporaryDirectory() as temp:
-            profile = Path(temp) / "profile.toml"
-            url, path, sha = "https://example.org/skills.git", "skills/selected", "A" * 40
-            for bad_url, bad_path, bad_sha in (
-                ("file:///tmp/source", path, sha),
-                ("https://token@example.org/skills.git", path, sha),
-                (url, "../selected", sha),
-                (url, path, sha[:7]),
-            ):
-                with self.subTest(url=bad_url, path=bad_path, sha=bad_sha):
-                    profile.write_text(
-                        f'[[skills]]\nurl = "{bad_url}"\npath = "{bad_path}"\nsha = "{bad_sha}"\n'
-                    )
-                    with self.assertRaises(SyncError):
-                        read_profile(profile)
-
-            profile.write_text(f'[[skills]]\nurl = "{url}"\npath = "{path}"\nsha = "{sha}"\n')
-            self.assertEqual(read_profile(profile), SkillSelection(url, path, sha.lower()))
+SOURCE_URL = "https://example.org/skills.git"
+SELECTED = "skills/selected"
 
 
-class SyncTests(unittest.TestCase):
-    def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name).resolve()
-        self.repo = self.root / "source"
-        self.repo.mkdir()
-        self.git("init", "--template=")
-        self.selected = self.repo / "skills" / "selected"
-        self.write("SKILL.md", "---\nname: selected\ndescription: Test skill.\n---\n\nPinned.\n")
-        self.write("assets/template.bin", b"\x00\xff\r\n")
-        self.write(".hidden", "A tracked dotfile.\n")
-        self.write(".gitattributes", "assets/template.bin export-ignore\n")
-        self.write("scripts/marker.sh", '#!/bin/sh\nprintf "ran\\n" > "$HOME/marker"\n')
-        (self.selected / "scripts/marker.sh").chmod(0o755)
-        self.write("agents/openai.yaml", "interface:\n  display_name: Fixture\n"
-                   "policy:\n  allow_implicit_invocation: true\n")
-        other = self.repo / "skills" / "other"
-        other.mkdir()
-        (other / "SKILL.md").write_text("---\nname: other\ndescription: Other skill.\n---\n")
-        self.pinned = self.commit()
+def write_profile(profile, url=SOURCE_URL, path=SELECTED, sha="A" * 40):
+    profile.write_text(f'[[skills]]\nurl = "{url}"\npath = "{path}"\nsha = "{sha}"\n')
 
-    def git(self, *args):
-        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
-        return subprocess.check_output(
-            ["git", "-C", str(self.repo), "-c", "user.name=Fixture",
-             "-c", "user.email=fixture@example.org", "-c", "commit.gpgsign=false", *args],
-            env=env,
-            stderr=subprocess.PIPE,
-        ).decode().strip()
 
-    def commit(self):
-        self.git("add", "--all")
-        self.git("commit", "-m", "Fixture revision")
-        return self.git("rev-parse", "HEAD")
+@pytest.mark.parametrize(
+    ("url", "path", "sha"),
+    [
+        ("file:///tmp/source", SELECTED, "a" * 40),
+        ("https://token@example.org/skills.git", SELECTED, "a" * 40),
+        (SOURCE_URL, "../selected", "a" * 40),
+        (SOURCE_URL, SELECTED, "a" * 7),
+    ],
+)
+def test_rejects_invalid_profile(tmp_path, url, path, sha):
+    profile = tmp_path / "profile.toml"
+    write_profile(profile, url, path, sha)
+    with pytest.raises(SyncError):
+        read_profile(profile)
 
-    def write(self, relative, content):
-        path = self.selected / relative
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if isinstance(content, bytes):
-            path.write_bytes(content)
-        else:
-            path.write_text(content)
 
-    def sync(self, home, *, sha=None, path="skills/selected"):
-        # The local transport exercises real Git without adding file URLs to the CLI.
-        with patch.dict(os.environ, HOME=str(home)):
-            return sync_skill(SkillSelection(self.repo.as_uri(), path, sha or self.pinned), home)
+def test_normalizes_full_sha(tmp_path):
+    profile = tmp_path / "profile.toml"
+    write_profile(profile)
+    assert read_profile(profile) == SkillSelection(SOURCE_URL, SELECTED, "a" * 40)
 
-    def test_pinned_skill_is_reproducible_and_does_not_run_scripts(self):
-        self.write("assets/template.bin", b"new branch tip")
-        self.commit()
-        snapshots = []
-        for home in (self.root / "home one", self.root / "nested" / "home two"):
-            installed, sha = self.sync(home)
-            self.assertEqual(sha, self.pinned)
-            self.assertEqual(list(installed.parent.iterdir()), [installed])
-            files = {
-                str(file.relative_to(installed)): (file.read_bytes(), stat.S_IMODE(file.stat().st_mode))
-                for file in installed.rglob("*") if file.is_file()
-            }
-            self.assertEqual(set(files), {
-                "SKILL.md", "assets/template.bin", ".hidden", ".gitattributes",
-                "scripts/marker.sh", "agents/openai.yaml",
-            })
-            self.assertEqual(files["assets/template.bin"], (b"\x00\xff\r\n", 0o644))
-            self.assertEqual(files["scripts/marker.sh"][1], 0o755)
-            self.assertIn(b"Pinned.", files["SKILL.md"][0])
-            self.assertFalse((home / "marker").exists())
-            metadata = YAML(typ="safe").load(files["agents/openai.yaml"][0])
-            self.assertEqual(metadata["interface"]["display_name"], "Fixture")
-            self.assertIs(metadata["policy"]["allow_implicit_invocation"], False)
-            snapshots.append(files)
-        self.assertEqual(*snapshots)
 
-        subprocess.run(
-            [str(installed / "scripts/marker.sh")],
-            env={**os.environ, "HOME": str(home)},
-            check=True,
-        )
-        self.assertEqual((home / "marker").read_text(), "ran\n")
+def git(repo, *args):
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    return subprocess.check_output(
+        [
+            "git", "-C", str(repo), "-c", "user.name=Fixture",
+            "-c", "user.email=fixture@example.org", "-c", "commit.gpgsign=false", *args,
+        ],
+        env=env,
+        stderr=subprocess.PIPE,
+        text=True,
+    ).strip()
 
-    def test_adds_metadata_when_absent(self):
-        (self.selected / "agents/openai.yaml").unlink()
-        installed, _ = self.sync(self.root / "home", sha=self.commit())
-        metadata = YAML(typ="safe").load((installed / "agents/openai.yaml").read_text())
-        self.assertEqual(metadata, {"policy": {"allow_implicit_invocation": False}})
 
-    def test_missing_commit_or_directory_leaves_no_installation(self):
-        home = self.root / "home"
-        for sha, path in (("f" * 40, "skills/selected"), (self.pinned, "skills/missing")):
-            with self.subTest(sha=sha, path=path):
-                with self.assertRaises(SyncError) as failure:
-                    self.sync(home, sha=sha, path=path)
-                self.assertIn(sha, str(failure.exception))
-                self.assertIn(path, str(failure.exception))
-                self.assertFalse((home / ".agents" / "skills").exists())
+def commit(repo):
+    git(repo, "add", "--all")
+    git(repo, "commit", "-m", "Fixture revision")
+    return git(repo, "rev-parse", "HEAD")
 
-    def test_invalid_metadata_or_symlink_leaves_no_partial_skill(self):
-        home = self.root / "home"
-        self.write("agents/openai.yaml", "policy: [\n")
-        with self.assertRaisesRegex(SyncError, "Invalid YAML"):
-            self.sync(home, sha=self.commit())
-        self.assertEqual(list((home / ".agents").iterdir()), [])
 
-        (self.selected / "outside").symlink_to("../other")
-        with self.assertRaisesRegex(SyncError, "Unsupported Git entry"):
-            self.sync(home, sha=self.commit())
-        self.assertEqual(list((home / ".agents").iterdir()), [])
+@pytest.fixture
+def source(tmp_path):
+    repo = tmp_path / "source"
+    repo.mkdir()
+    git(repo, "init", "--template=")
+    selected = repo / SELECTED
+    (selected / "assets").mkdir(parents=True)
+    (selected / "scripts").mkdir()
+    (selected / "agents").mkdir()
+    (selected / "SKILL.md").write_text(
+        "---\nname: selected\ndescription: Test skill.\n---\n\nPinned.\n"
+    )
+    (selected / "assets/template.bin").write_bytes(b"\x00\xff\r\n")
+    (selected / ".hidden").write_text("A tracked dotfile.\n")
+    (selected / ".gitattributes").write_text("assets/template.bin export-ignore\n")
+    marker = selected / "scripts/marker.sh"
+    marker.write_text('#!/bin/sh\nprintf "ran\\n" > "$HOME/marker"\n')
+    marker.chmod(0o755)
+    (selected / "agents/openai.yaml").write_text(
+        "interface:\n  display_name: Fixture\npolicy:\n  allow_implicit_invocation: true\n"
+    )
+    other = repo / "skills/other"
+    other.mkdir()
+    (other / "SKILL.md").write_text("---\nname: other\ndescription: Other skill.\n---\n")
+    return repo, commit(repo)
 
-    def test_occupied_path_is_preserved(self):
-        home = self.root / "home"
-        destination = home / ".agents" / "skills" / "selected"
-        destination.mkdir(parents=True)
-        existing = destination / "existing"
-        existing.write_text("local")
-        with self.assertRaisesRegex(SyncError, "already occupied"):
-            self.sync(home)
-        self.assertEqual(existing.read_text(), "local")
 
-        existing.unlink()
-        destination.rmdir()
-        destination.symlink_to("missing")
-        with self.assertRaisesRegex(SyncError, "already occupied"):
-            self.sync(home)
-        self.assertEqual(destination.readlink(), Path("missing"))
+def selection(repo, sha, path=SELECTED):
+    # The local transport exercises real Git without adding file URLs to the CLI.
+    return SkillSelection(repo.as_uri(), path, sha)
+
+
+def test_pinned_skill_is_reproducible_and_does_not_run_scripts(source, tmp_path, monkeypatch):
+    repo, pinned = source
+    (repo / SELECTED / "assets/template.bin").write_bytes(b"new branch tip")
+    commit(repo)
+
+    snapshots = []
+    for home in (tmp_path / "home one", tmp_path / "nested/home two"):
+        monkeypatch.setenv("HOME", str(home))
+        installed, actual_sha = sync_skill(selection(repo, pinned), home)
+        assert actual_sha == pinned
+        assert list(installed.parent.iterdir()) == [installed]
+        files = {
+            str(file.relative_to(installed)): (file.read_bytes(), stat.S_IMODE(file.stat().st_mode))
+            for file in installed.rglob("*")
+            if file.is_file()
+        }
+        assert files.keys() == {
+            "SKILL.md", "assets/template.bin", ".hidden", ".gitattributes",
+            "scripts/marker.sh", "agents/openai.yaml",
+        }
+        assert files["assets/template.bin"] == (b"\x00\xff\r\n", 0o644)
+        assert files["scripts/marker.sh"][1] == 0o755
+        assert b"Pinned." in files["SKILL.md"][0]
+        assert not (home / "marker").exists()
+        metadata = YAML(typ="safe").load(files["agents/openai.yaml"][0])
+        assert metadata["interface"]["display_name"] == "Fixture"
+        assert metadata["policy"]["allow_implicit_invocation"] is False
+        snapshots.append(files)
+
+    assert snapshots[0] == snapshots[1]
+    subprocess.run([str(installed / "scripts/marker.sh")], check=True)
+    assert (home / "marker").read_text() == "ran\n"
+
+
+def test_adds_metadata_when_absent(source, tmp_path):
+    repo, _ = source
+    (repo / SELECTED / "agents/openai.yaml").unlink()
+    installed, _ = sync_skill(selection(repo, commit(repo)), tmp_path / "home")
+    metadata = YAML(typ="safe").load((installed / "agents/openai.yaml").read_text())
+    assert metadata == {"policy": {"allow_implicit_invocation": False}}
+
+
+@pytest.mark.parametrize("missing", ["commit", "directory"])
+def test_missing_source_leaves_no_installation(source, tmp_path, missing):
+    repo, pinned = source
+    home = tmp_path / "home"
+    requested = (
+        selection(repo, "f" * 40) if missing == "commit"
+        else selection(repo, pinned, "skills/missing")
+    )
+    with pytest.raises(SyncError) as failure:
+        sync_skill(requested, home)
+    assert requested.sha in str(failure.value)
+    assert requested.path in str(failure.value)
+    assert not (home / ".agents" / "skills").exists()
+
+
+def test_invalid_metadata_leaves_no_partial_skill(source, tmp_path):
+    repo, _ = source
+    home = tmp_path / "home"
+    (repo / SELECTED / "agents/openai.yaml").write_text("policy: [\n")
+
+    with pytest.raises(SyncError, match="Invalid YAML"):
+        sync_skill(selection(repo, commit(repo)), home)
+
+    assert list((home / ".agents").iterdir()) == []
+
+
+def test_symlink_leaves_no_partial_skill(source, tmp_path):
+    repo, _ = source
+    home = tmp_path / "home"
+    (repo / SELECTED / "outside").symlink_to("../other")
+
+    with pytest.raises(SyncError, match="Unsupported Git entry"):
+        sync_skill(selection(repo, commit(repo)), home)
+
+    assert list((home / ".agents").iterdir()) == []
+
+
+def test_occupied_path_is_preserved(source, tmp_path):
+    repo, pinned = source
+    home = tmp_path / "home"
+    destination = home / ".agents" / "skills" / "selected"
+    destination.mkdir(parents=True)
+    existing = destination / "existing"
+    existing.write_text("local")
+
+    with pytest.raises(SyncError, match="already occupied"):
+        sync_skill(selection(repo, pinned), home)
+
+    assert existing.read_text() == "local"
+
+
+def test_dangling_symlink_is_preserved(source, tmp_path):
+    repo, pinned = source
+    home = tmp_path / "home"
+    destination = home / ".agents" / "skills" / "selected"
+    destination.parent.mkdir(parents=True)
+    destination.symlink_to("missing")
+
+    with pytest.raises(SyncError, match="already occupied"):
+        sync_skill(selection(repo, pinned), home)
+
+    assert destination.readlink() == Path("missing")

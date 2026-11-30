@@ -1,24 +1,46 @@
-import argparse
-import sys
 from pathlib import Path
+from typing import Annotated
+
+import typer
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
 
 from .skills import SyncError, read_profile, sync_skill
 
+app = typer.Typer(
+    help="Restore a personal coding agent environment.",
+    no_args_is_help=True,
+    add_completion=False,
+    pretty_exceptions_enable=False,
+)
+skills = typer.Typer(help="Manage the personal skill set.", no_args_is_help=True)
+app.add_typer(skills, name="skills")
 
-def main():
-    parser = argparse.ArgumentParser(prog="ai-harness")
-    commands = parser.add_subparsers(dest="command", required=True)
-    skills = commands.add_parser("skills", help="Manage the personal skill set")
-    skill_commands = skills.add_subparsers(dest="action", required=True)
-    sync = skill_commands.add_parser("sync", help="Install the skill pinned in a profile")
-    sync.add_argument("--profile", type=Path, required=True)
-    args = parser.parse_args()
 
+@skills.command()
+def sync(profile: Annotated[Path, typer.Option(help="Path to your personal TOML profile.")]) -> None:
+    """Install the Codex skill pinned in a profile."""
     try:
-        selection = read_profile(args.profile)
+        selection = read_profile(profile)
         destination, sha = sync_skill(selection, Path.home())
     except (SyncError, OSError, RuntimeError) as error:
-        print(f"ai-harness: {error}", file=sys.stderr)
-        return 1
-    print(f"Installed {destination.name} at {destination} (commit {sha})")
-    return 0
+        console = Console(stderr=True)
+        if console.is_terminal:
+            console.print(Panel(Text(str(error)), title="Installation failed", border_style="red"))
+        else:
+            console.print(Text(f"ai-harness: {error}"), soft_wrap=True)
+        raise typer.Exit(code=1) from error
+
+    console = Console()
+    if console.is_terminal:
+        details = Table.grid(padding=(0, 2))
+        details.add_column(style="bold")
+        details.add_column(overflow="fold")
+        details.add_row("Skill", Text(destination.name))
+        details.add_row("Path", Text(str(destination)))
+        details.add_row("Commit", Text(sha))
+        console.print(Panel(details, title="Codex skill installed", border_style="green"))
+    else:
+        console.print(Text(f"Installed {destination.name} at {destination} (commit {sha})"), soft_wrap=True)
