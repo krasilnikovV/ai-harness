@@ -1,4 +1,5 @@
 import fcntl
+import hashlib
 import json
 import shutil
 import os
@@ -35,7 +36,7 @@ def read_profile(path: Path) -> list[SkillSelection]:
         raise SyncError(f"Invalid TOML profile: {path}") from error
 
     entries = data.get("skills")
-    if not isinstance(entries, list) or not entries:
+    if not isinstance(entries, list):
         raise SyncError("The profile must contain at least one [[skills]] entry")
     selections = []
     for entry in entries:
@@ -177,27 +178,58 @@ def _prepare_codex_skill(staging: Path, allow_implicit_invocation: bool | None) 
     return name
 
 
-def _same_tree(left: Path, right: Path) -> bool:
-    def snapshot(root: Path) -> dict:
-        result = {}
-        for path in root.rglob("*"):
-            relative = str(path.relative_to(root))
-            if path.is_symlink():
-                return {"invalid": object()}
-            if path.is_dir():
-                result[relative] = None
-            elif path.is_file():
-                result[relative] = (path.read_bytes(), bool(path.stat().st_mode & 0o111))
-            else:
-                return {"invalid": object()}
-        return result
-    return snapshot(left) == snapshot(right)
+def _snapshot(root: Path) -> dict:
+    """Capture file contents and types without following symbolic links."""
+    result = {}
+    def visit(path: Path, relative: str) -> None:
+        if path.is_symlink():
+            result[relative] = {"type": "symlink", "target": os.readlink(path)}
+        elif path.is_dir():
+            if relative:
+                result[relative] = {"type": "directory"}
+            for child in sorted(path.iterdir()):
+                visit(child, f"{relative}/{child.name}" if relative else child.name)
+        elif path.is_file():
+            result[relative] = {"type": "file", "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                                "executable": bool(path.stat().st_mode & 0o111)}
+        else:
+            result[relative] = {"type": "other"}
+    if os.path.lexists(root):
+        visit(root, "")
+    return result
 
 
-def sync_skills(selections: list[SkillSelection], home: Path) -> list[tuple[Path, str]]:
+def _differences(expected: dict, current: dict) -> list[tuple[str, str]]:
+    changes = []
+    for path in sorted(expected.keys() | current.keys()):
+        if path not in expected:
+            kind = "added"
+        elif path not in current:
+            kind = "deleted"
+        elif expected[path].get("type") != current[path].get("type"):
+            kind = "type changed"
+        elif expected[path].get("executable") != current[path].get("executable"):
+            kind = "executable changed"
+        elif expected[path] != current[path]:
+            kind = "modified"
+        else:
+            continue
+        changes.append((path or ".", kind))
+    return changes
+
+
+def _remove(path: Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    elif os.path.lexists(path):
+        path.unlink()
+
+
+def sync_skills(selections: list[SkillSelection], home: Path, *, dry_run: bool = False, report=None) -> list[tuple[Path, str]]:
     agents = home / ".agents"
-    agents.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".ai-harness-", dir=agents) as temp:
+    if not dry_run:
+        agents.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".ai-harness-", dir=None if dry_run else agents) as temp:
         temporary = Path(temp)
         repositories = {}
         heads = {}
@@ -232,11 +264,13 @@ def sync_skills(selections: list[SkillSelection], home: Path) -> list[tuple[Path
             except (SyncError, OSError, UnicodeError) as error:
                 raise SyncError(f"{selection.url} at {selection.sha or 'HEAD'} ({selection.path}): {error}") from error
 
-        lock = os.open(agents, os.O_RDONLY | os.O_DIRECTORY)
+        lock = os.open(agents, os.O_RDONLY | os.O_DIRECTORY) if agents.exists() else None
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            if lock is not None:
+                fcntl.flock(lock, fcntl.LOCK_EX)
             skills = agents / "skills"
-            skills.mkdir(exist_ok=True)
+            if not dry_run:
+                skills.mkdir(exist_ok=True)
             state_path = agents / ".ai-harness-skills.json"
             try:
                 state = json.loads(state_path.read_text()) if state_path.exists() else {}
@@ -247,43 +281,67 @@ def sync_skills(selections: list[SkillSelection], home: Path) -> list[tuple[Path
             names = [item[3] for item in prepared]
             if len(names) != len(set(names)):
                 raise SyncError("Multiple skills have the same installation name")
+            for name, owner in state.items():
+                if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) or not isinstance(owner, dict):
+                    raise SyncError("Invalid installation state")
             changes = []
-            new_state = state.copy()
+            new_state = {}
             for selection, sha, staging, name in prepared:
                 destination = skills / name
                 owner = state.get(name)
-                if owner is not None and (not isinstance(owner, dict) or owner.get("url") != selection.url or owner.get("path") != selection.path):
-                    raise SyncError(f"Installation path is already occupied: {destination}")
                 exists = os.path.lexists(destination)
-                if exists and (destination.is_symlink() or not destination.is_dir()):
-                    raise SyncError(f"Installation path is already occupied: {destination}")
-                same = exists and _same_tree(destination, staging)
-                if exists and owner is None and not same:
-                    raise SyncError(f"Installation path is already occupied: {destination}")
+                desired = _snapshot(staging)
+                current = _snapshot(destination)
+                same = exists and current == desired
+                action = "unchanged" if same else ("update" if owner else "replace" if exists else "install")
+                if report is not None:
+                    report.append((action, destination, sha))
+                    if exists and not same:
+                        baseline = owner.get("snapshot") if owner else desired
+                        if not isinstance(baseline, dict):
+                            report.append(("baseline unavailable", destination, None))
+                        else:
+                            for path, kind in _differences(baseline, current):
+                                report.append((f"local {kind}", destination / path, None))
                 if not same:
                     changes.append((destination, staging))
-                new_state[name] = {"url": selection.url, "path": selection.path, "sha": sha}
-            state_temp = temporary / "state.json"
-            state_temp.write_text(json.dumps(new_state, indent=2) + "\n")
-            applied = []
-            try:
-                for index, (destination, staging) in enumerate(changes):
-                    backup = temporary / f"backup-{index}"
-                    if destination.exists():
-                        destination.rename(backup)
-                    applied.append((destination, backup))
-                    staging.rename(destination)
-                os.replace(state_temp, state_path)
-            except OSError:
-                for destination, backup in reversed(applied):
-                    if destination.exists():
-                        shutil.rmtree(destination)
-                    if backup.exists():
-                        backup.rename(destination)
-                raise
+                new_state[name] = {"url": selection.url, "path": selection.path, "sha": sha, "snapshot": desired}
+            for name in sorted(state.keys() - set(names)):
+                destination = skills / name
+                if not os.path.lexists(destination):
+                    continue
+                if report is not None:
+                    report.append(("remove", destination, None))
+                    baseline = state[name].get("snapshot")
+                    if not isinstance(baseline, dict):
+                        report.append(("baseline unavailable", destination, None))
+                    else:
+                        for path, kind in _differences(baseline, _snapshot(destination)):
+                            report.append((f"local {kind}", destination / path, None))
+                changes.append((destination, None))
+            if not dry_run:
+                state_temp = temporary / "state.json"
+                state_temp.write_text(json.dumps(new_state, indent=2) + "\n")
+                applied = []
+                try:
+                    for index, (destination, staging) in enumerate(changes):
+                        backup = temporary / f"backup-{index}"
+                        if os.path.lexists(destination):
+                            destination.rename(backup)
+                        applied.append((destination, backup))
+                        if staging is not None:
+                            staging.rename(destination)
+                    os.replace(state_temp, state_path)
+                except OSError:
+                    for destination, backup in reversed(applied):
+                        _remove(destination)
+                        if os.path.lexists(backup):
+                            backup.rename(destination)
+                    raise
             return [(skills / name, sha) for _, sha, _, name in prepared]
         finally:
-            os.close(lock)
+            if lock is not None:
+                os.close(lock)
 
 
 def sync_skill(selection: SkillSelection, home: Path) -> tuple[Path, str]:

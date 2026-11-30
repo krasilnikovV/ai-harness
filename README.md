@@ -36,6 +36,12 @@ directory. Harness installs into `$HOME/.agents/skills`, reports the verified
 commit for each skill, and updates installations managed by Harness. In a fresh Codex session,
 select the skill with the `$` picker.
 
+Run `ai-harness skills sync --profile /path/to/profile.toml --dry-run` to
+preview affected paths and local changes. Sync replaces a same-named manual
+installation and removes Harness installations omitted from the profile. Set
+`skills = []` in the profile to remove all Harness-managed installations.
+The preview reports when an older installation has no recorded baseline.
+
 To control automatic selection, add `allow_implicit_invocation = true` or
 `allow_implicit_invocation = false` to an individual `[[skills]]` entry and
 sync again. When the field is omitted, Harness preserves the source skill's

@@ -20,11 +20,15 @@ app.add_typer(skills, name="skills")
 
 
 @skills.command()
-def sync(profile: Annotated[Path, typer.Option(help="Path to your personal TOML profile.")]) -> None:
+def sync(
+    profile: Annotated[Path, typer.Option(help="Path to your personal TOML profile.")],
+    dry_run: Annotated[bool, typer.Option(help="Preview changes without applying them.")] = False,
+) -> None:
     """Install the Codex skills selected in a profile."""
     try:
         selection = read_profile(profile)
-        results = sync_skills(selection, Path.home())
+        report = []
+        results = sync_skills(selection, Path.home(), dry_run=dry_run, report=report)
     except (SyncError, OSError, RuntimeError) as error:
         console = Console(stderr=True)
         if console.is_terminal:
@@ -34,6 +38,11 @@ def sync(profile: Annotated[Path, typer.Option(help="Path to your personal TOML 
         raise typer.Exit(code=1) from error
 
     console = Console()
+    for action, destination, sha in report:
+        suffix = f" (commit {sha})" if sha else ""
+        console.print(Text(f"{action}: {destination}{suffix}"), soft_wrap=True)
+    if report or dry_run:
+        return
     for destination, sha in results:
         if console.is_terminal:
             details = Table.grid(padding=(0, 2))

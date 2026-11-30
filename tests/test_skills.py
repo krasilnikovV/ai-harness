@@ -201,7 +201,7 @@ def test_symlink_leaves_no_partial_skill(source, tmp_path):
     assert list((home / ".agents").iterdir()) == []
 
 
-def test_occupied_path_is_preserved(source, tmp_path):
+def test_occupied_path_is_replaced(source, tmp_path):
     repo, pinned = source
     home = tmp_path / "home"
     destination = home / ".agents" / "skills" / "selected"
@@ -209,23 +209,21 @@ def test_occupied_path_is_preserved(source, tmp_path):
     existing = destination / "existing"
     existing.write_text("local")
 
-    with pytest.raises(SyncError, match="already occupied"):
-        sync_skill(selection(repo, pinned), home)
+    sync_skill(selection(repo, pinned), home)
+    assert not existing.exists()
+    assert (destination / "SKILL.md").exists()
 
-    assert existing.read_text() == "local"
 
-
-def test_dangling_symlink_is_preserved(source, tmp_path):
+def test_dangling_symlink_is_replaced(source, tmp_path):
     repo, pinned = source
     home = tmp_path / "home"
     destination = home / ".agents" / "skills" / "selected"
     destination.parent.mkdir(parents=True)
     destination.symlink_to("missing")
 
-    with pytest.raises(SyncError, match="already occupied"):
-        sync_skill(selection(repo, pinned), home)
-
-    assert destination.readlink() == Path("missing")
+    sync_skill(selection(repo, pinned), home)
+    assert destination.is_dir()
+    assert not destination.is_symlink()
 
 
 def test_multiple_skills_follow_head_and_roll_back(source, tmp_path):
@@ -273,3 +271,128 @@ def test_failed_second_selection_preserves_first(source, tmp_path):
     with pytest.raises(SyncError):
         sync_skills([selection(repo, updated), selection(repo, updated, "missing")], home)
     assert (installed / "assets/template.bin").read_bytes() == before
+
+
+def test_preview_and_apply_removal_and_manual_replacement(source, tmp_path):
+    repo, sha = source
+    home = tmp_path / "home"
+    selected = selection(repo, sha)
+    other = selection(repo, sha, "skills/other")
+    installed, _ = sync_skill(selected, home)
+    (installed / "SKILL.md").write_text("local change")
+    manual = installed.parent / "other"
+    manual.mkdir()
+    (manual / "manual").write_text("manual data")
+    unrelated = installed.parent / "unrelated"
+    unrelated.mkdir()
+    (unrelated / "keep").write_text("keep")
+    state = home / ".agents/.ai-harness-skills.json"
+    before = state.read_bytes()
+    report = []
+    sync_skills([other], home, dry_run=True, report=report)
+    assert ("remove", installed, None) in report
+    assert ("replace", manual, sha) in report
+    assert ("local modified", installed / "SKILL.md", None) in report
+    assert state.read_bytes() == before
+    assert (installed / "SKILL.md").read_text() == "local change"
+    assert (manual / "manual").read_text() == "manual data"
+    sync_skills([other], home)
+    assert not installed.exists()
+    assert (manual / "SKILL.md").exists()
+    assert (unrelated / "keep").read_text() == "keep"
+    sync_skills([], home)
+    assert not manual.exists()
+    assert unrelated.exists()
+
+
+def test_preview_on_new_home_creates_nothing(source, tmp_path):
+    repo, sha = source
+    home = tmp_path / "new-home"
+    sync_skills([selection(repo, sha)], home, dry_run=True)
+    assert not home.exists()
+
+
+def test_apply_failure_restores_replaced_and_removed(source, tmp_path, monkeypatch):
+    repo, sha = source
+    home = tmp_path / "home"
+    installed, _ = sync_skill(selection(repo, sha), home)
+    manual = installed.parent / "other"
+    manual.mkdir()
+    (manual / "data").write_text("original")
+    state = home / ".agents/.ai-harness-skills.json"
+    before = state.read_bytes()
+    def fail(*args):
+        raise OSError("simulated failure")
+    monkeypatch.setattr(os, "replace", fail)
+    with pytest.raises(OSError, match="simulated"):
+        sync_skills([selection(repo, sha, "skills/other")], home)
+    assert (installed / "SKILL.md").exists()
+    assert (manual / "data").read_text() == "original"
+    assert state.read_bytes() == before
+
+
+def test_empty_profile(tmp_path):
+    profile = tmp_path / "profile.toml"
+    profile.write_text("skills = []\n")
+    assert read_profile(profile) == []
+
+
+def test_cli_preview_and_apply(source, tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+    from ai_harness import cli
+
+    repo, sha = source
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    selected = selection(repo, sha)
+    other = selection(repo, sha, "skills/other")
+    installed, _ = sync_skill(selected, home)
+    (installed / "SKILL.md").write_text("changed")
+    manual = installed.parent / "other"
+    manual.mkdir()
+    (manual / "local").write_text("manual")
+    monkeypatch.setattr(cli, "read_profile", lambda path: [other])
+    runner = CliRunner()
+    args = ["skills", "sync", "--profile", str(tmp_path / "profile")]
+    preview = runner.invoke(cli.app, [*args, "--dry-run"])
+    assert preview.exit_code == 0, preview.output
+    assert f"replace: {manual}" in preview.stdout
+    assert f"remove: {installed}" in preview.stdout
+    assert f"local modified: {installed / 'SKILL.md'}" in preview.stdout
+    assert (manual / "local").exists()
+    assert (installed / "SKILL.md").read_text() == "changed"
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    assert not installed.exists()
+    assert (manual / "SKILL.md").exists()
+
+
+def test_replacing_symlink_preserves_target(source, tmp_path):
+    repo, sha = source
+    home = tmp_path / "home"
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "data").write_text("keep")
+    destination = home / ".agents/skills/selected"
+    destination.parent.mkdir(parents=True)
+    destination.symlink_to(target)
+    sync_skill(selection(repo, sha), home)
+    assert not destination.is_symlink()
+    assert (target / "data").read_text() == "keep"
+
+
+def test_legacy_state_reports_missing_baseline(source, tmp_path):
+    import json
+
+    repo, sha = source
+    home = tmp_path / "home"
+    installed, _ = sync_skill(selection(repo, sha), home)
+    state_path = home / ".agents/.ai-harness-skills.json"
+    state = json.loads(state_path.read_text())
+    del state["selected"]["snapshot"]
+    state_path.write_text(json.dumps(state))
+    report = []
+    sync_skills([], home, dry_run=True, report=report)
+    assert ("baseline unavailable", installed, None) in report
+    sync_skill(selection(repo, sha), home)
+    assert "snapshot" in json.loads(state_path.read_text())["selected"]

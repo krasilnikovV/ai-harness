@@ -52,9 +52,10 @@ def test_sync_reports_verified_commit(tmp_path, monkeypatch, terminal):
     destination = Path("/home") / ("workspace-" * 10) / "[demo]/.agents/skills/demo"
     monkeypatch.setenv("HOME", str(tmp_path))
 
-    def install(selection, home):
+    def install(selection, home, *, dry_run, report):
         assert selection == [SkillSelection(url, "skills/demo", sha)]
         assert home == tmp_path
+        report.append(("install", destination, sha))
         return [(destination, sha)]
 
     monkeypatch.setattr(cli, "sync_skills", install)
@@ -65,11 +66,7 @@ def test_sync_reports_verified_commit(tmp_path, monkeypatch, terminal):
     )
     assert result.exit_code == 0
     assert result.stderr == ""
-    if terminal:
-        output = Text.from_ansi(result.stdout).plain
-        assert "Codex skill installed" in output
-        path_rows = output.split("│ Path", 1)[1].split("│ Commit", 1)[0]
-        assert "".join(row.strip(" │") for row in path_rows.splitlines()) == str(destination)
-        assert sha in output
-    else:
-        assert result.stdout == f"Installed demo at {destination} (commit {sha})\n"
+    output = Text.from_ansi(result.stdout).plain
+    assert "install:" in output
+    assert str(destination) in output
+    assert sha in output
