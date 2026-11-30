@@ -8,7 +8,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from .codex import CodexPlanError, plan_disable_plugins
+from .codex import CodexPlanError, apply_disable_plugins, plan_disable_plugins
 from .project import PrepareError, prepare_project
 from .skills import SyncError, read_profile, select_profile, sync_skills
 
@@ -35,15 +35,18 @@ def disable_plugins(
     Close Codex CLI and JetBrains Air sessions before applying changes.
     """
     try:
-        if not dry_run:
-            raise CodexPlanError("Only preview is available. Use --dry-run.")
         plan = plan_disable_plugins(Path.home(), os.environ.get("CODEX_HOME"))
+        if not dry_run:
+            removed = apply_disable_plugins(plan)
     except (CodexPlanError, OSError, RuntimeError) as error:
         Console(stderr=True).print(Text(f"ai-harness: {error}"), soft_wrap=True)
         raise typer.Exit(code=1) from error
 
     console = Console()
     console.print(Text(f"Config: {plan.config_path}"), soft_wrap=True)
+    if not dry_run:
+        console.print(Text(f"Removed downloaded plugin packages: {removed}"), soft_wrap=True)
+        return
     console.print(Text("[features]"), soft_wrap=True)
     for name, value in plan.features:
         console.print(Text(f"{name} = {str(value).lower()}"), soft_wrap=True)
