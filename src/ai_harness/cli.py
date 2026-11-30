@@ -7,7 +7,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from .skills import SyncError, read_profile, sync_skills
+from .skills import SyncError, read_profile, select_profile, sync_skills
 
 app = typer.Typer(
     help="Restore a personal coding agent environment.",
@@ -21,14 +21,15 @@ app.add_typer(skills, name="skills")
 
 @skills.command()
 def sync(
-    profile: Annotated[Path, typer.Option(help="Path to your personal TOML profile.")],
+    profile: Annotated[Path | None, typer.Option(help="Override ~/.config/ai-harness/profile.toml or the bundled starter profile.")] = None,
     dry_run: Annotated[bool, typer.Option(help="Preview changes without applying them.")] = False,
 ) -> None:
     """Install the Codex skills selected in a profile."""
     try:
-        selection = read_profile(profile)
+        home = Path.home()
+        selection = read_profile(select_profile(profile, home))
         report = []
-        results = sync_skills(selection, Path.home(), dry_run=dry_run, report=report)
+        results = sync_skills(selection, home, dry_run=dry_run, report=report)
     except (SyncError, OSError, RuntimeError) as error:
         console = Console(stderr=True)
         if console.is_terminal:

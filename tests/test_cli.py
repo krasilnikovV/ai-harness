@@ -18,11 +18,58 @@ def test_sync_help_lists_profile():
     assert "Install the Codex skills selected in a profile" in result.stdout
 
 
-def test_sync_requires_profile():
+def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    def install(selection, home, *, dry_run, report):
+        assert home == tmp_path
+        assert dry_run
+        assert len({skill.path for skill in selection}) == len(selection) == 27
+        assert {skill.url for skill in selection} == {"https://github.com/mattpocock/skills.git"}
+        assert {skill.sha for skill in selection} == {"d1478fcb140db0b93c0c8df17bcfd311844749d0"}
+        assert all(skill.allow_implicit_invocation is False for skill in selection)
+        return []
+
+    monkeypatch.setattr(cli, "sync_skills", install)
+    result = runner.invoke(cli.app, ["skills", "sync", "--dry-run"])
+    assert result.exit_code == 0, result.stderr
+
+
+def test_sync_personal_profile_and_explicit_override(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    personal = tmp_path / ".config" / "ai-harness" / "profile.toml"
+    personal.parent.mkdir(parents=True)
+    personal.write_text("skills = []\n")
+    explicit = tmp_path / "explicit.toml"
+    url = "https://example.org/skills.git"
+    explicit.write_text(f'[[skills]]\nurl = "{url}"\npath = "skills/demo"\n')
+    selections = []
+
+    def install(selection, home, *, dry_run, report):
+        selections.append(selection)
+        return []
+
+    monkeypatch.setattr(cli, "sync_skills", install)
+    assert runner.invoke(cli.app, ["skills", "sync"]).exit_code == 0
+    assert runner.invoke(cli.app, ["skills", "sync", "--profile", str(explicit)]).exit_code == 0
+    assert selections == [[], [SkillSelection(url, "skills/demo")]]
+
+
+@pytest.mark.parametrize("broken_link", [False, True])
+def test_sync_does_not_fall_back_from_broken_personal_profile(tmp_path, monkeypatch, broken_link):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    personal = tmp_path / ".config" / "ai-harness" / "profile.toml"
+    personal.parent.mkdir(parents=True)
+    if broken_link:
+        personal.symlink_to(tmp_path / "missing.toml")
+    else:
+        personal.write_text("[invalid")
+
     result = runner.invoke(cli.app, ["skills", "sync"])
-    assert result.exit_code == 2
-    assert "Missing option" in result.stderr
-    assert "--profile" in result.stderr
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert str(personal) in result.stderr
+    assert not (tmp_path / ".agents").exists()
 
 
 @pytest.mark.parametrize("terminal", [False, True])

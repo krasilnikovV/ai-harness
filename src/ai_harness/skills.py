@@ -10,6 +10,8 @@ import tomllib
 from collections.abc import MutableMapping
 from copy import copy
 from dataclasses import dataclass
+from importlib.resources import files
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -28,7 +30,18 @@ class SkillSelection:
     allow_implicit_invocation: bool | None = None
 
 
-def read_profile(path: Path) -> list[SkillSelection]:
+def select_profile(explicit: Path | None, home: Path) -> Traversable:
+    if explicit is not None:
+        return explicit
+    personal = home / ".config" / "ai-harness" / "profile.toml"
+    try:
+        personal.lstat()
+    except FileNotFoundError:
+        return files("ai_harness").joinpath("starter.toml")
+    return personal
+
+
+def read_profile(path: Traversable) -> list[SkillSelection]:
     try:
         with path.open("rb") as profile:
             data = tomllib.load(profile)
@@ -232,7 +245,7 @@ def sync_skills(selections: list[SkillSelection], home: Path, *, dry_run: bool =
     with tempfile.TemporaryDirectory(prefix=".ai-harness-", dir=None if dry_run else agents) as temp:
         temporary = Path(temp)
         repositories = {}
-        heads = {}
+        revisions = {}
         prepared = []
         for index, selection in enumerate(selections):
             try:
@@ -243,16 +256,15 @@ def sync_skills(selections: list[SkillSelection], home: Path, *, dry_run: bool =
                     _git(repo, env, "init", "--bare", "--object-format=sha1", "--template=")
                     repositories[selection.url] = (repo, env)
                 repo, env = repositories[selection.url]
-                if selection.sha is None and selection.url in heads:
-                    sha = heads[selection.url]
-                else:
-                    revision = selection.sha or "HEAD"
+                revision = selection.sha or "HEAD"
+                source_revision = (selection.url, revision)
+                if source_revision not in revisions:
                     _git(repo, env, "fetch", "--no-tags", "--no-recurse-submodules", "--depth=1", "--", selection.url, revision)
                     sha = _git(repo, env, "rev-parse", "--verify", "FETCH_HEAD").decode("ascii").strip()
                     if (selection.sha and sha != selection.sha) or _git(repo, env, "cat-file", "-t", sha) != b"commit\n":
                         raise SyncError("Git did not return the requested commit")
-                    if selection.sha is None:
-                        heads[selection.url] = sha
+                    revisions[source_revision] = sha
+                sha = revisions[source_revision]
                 tree = f"{sha}:{selection.path}"
                 if _git(repo, env, "cat-file", "-t", tree) != b"tree\n":
                     raise SyncError("The selected path is not a Git directory")

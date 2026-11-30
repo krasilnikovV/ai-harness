@@ -1,6 +1,0 @@
-interface:
-  display_name: "Technical Research"
-  short_description: "Verify technical claims against primary sources"
-
-policy:
-  allow_implicit_invocation: false

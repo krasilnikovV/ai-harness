@@ -1,6 +1,0 @@
-interface:
-  display_name: "Writing for Agents"
-  short_description: "Improve AGENTS.md, CLAUDE.md, and skills"
-
-policy:
-  allow_implicit_invocation: false

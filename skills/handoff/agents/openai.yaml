@@ -1,6 +1,0 @@
-interface:
-  display_name: "Handoff"
-  short_description: "Compact a session for the next agent"
-
-policy:
-  allow_implicit_invocation: false

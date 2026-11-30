@@ -21,3 +21,6 @@ ai-harness = "ai_harness.cli:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+ai_harness = ["starter.toml"]
