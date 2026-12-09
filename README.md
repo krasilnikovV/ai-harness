@@ -22,6 +22,8 @@ Replace `OWNER` with the GitHub user or organization that owns the repository.
 You can also run `uv tool install .` from a checkout or install a built wheel
 with `uv tool install /path/to/ai_harness-0.1.0-py3-none-any.whl`.
 
+To update Harness from GitHub, run `uv tool install --reinstall 'git+https://github.com/OWNER/ai-harness.git'`.
+
 Then run this command from any directory:
 
 ```sh
