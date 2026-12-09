@@ -71,7 +71,7 @@ def prepare() -> None:
         paths = ", ".join(missing_links)
         Console(stderr=True).print(
             Text(f"ai-harness: warning: {destination / 'AGENTS.md'}: "
-                 f"missing links in Agent skills: {paths}"),
+                 f"missing links to project settings: {paths}"),
             soft_wrap=True,
         )
     Console().print(Text(f"Prepared private context at {destination}"), soft_wrap=True)

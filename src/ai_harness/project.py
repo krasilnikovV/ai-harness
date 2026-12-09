@@ -16,6 +16,8 @@ INSTRUCTIONS = "AGENTS.md"
 LINK_TARGET = ".private/AGENTS.md"
 EXCLUSIONS = (b"/.private/", b"/AGENTS.md")
 POCOCK_CONFIG = "config/matt-pocock"
+BACKLOG_CONFIG = "config/backlog.md"
+BACKLOG_PATH = f"{PRIVATE}/{BACKLOG_CONFIG}"
 DIRECTORIES = (
     "docs", "docs/adr", "docs/specs", "tickets", "plans",
     "config", POCOCK_CONFIG,
@@ -31,7 +33,7 @@ AGENT_SKILLS_BLOCK = "## Agent skills\n" + "".join(
     for heading, path in zip(SKILL_DOCS, SKILL_PATHS)
 )
 STARTER_FILES = {
-    INSTRUCTIONS: """# Project instructions
+    INSTRUCTIONS: f"""# Project instructions
 
 Paths are relative to the project root.
 
@@ -41,10 +43,22 @@ Paths are relative to the project root.
 - Keep specifications in `.private/docs/specs/`, tickets in
   `.private/tickets/`, and work plans in `.private/plans/`.
 - Keep private context in the separate Git repository at `.private/`.
+- When reading or updating the backlog, follow `{BACKLOG_PATH}`.
 
 """ + AGENT_SKILLS_BLOCK,
     "GLOSSARY.md": "# Glossary\n",
     "docs/architecture.md": "# Architecture\n",
+    BACKLOG_CONFIG: """# Backlog
+
+Read and update the backlog in `.private/docs/backlog.md` relative to the project
+root. Create the file when adding the first backlog item if it does not exist.
+
+<!-- Project setup: Replace the instructions above to use a different Markdown
+path or a tracker. Name the tracker and project, and specify which items
+belong to the backlog. For example, read issues with the label `epic` and
+apply that label when adding an item. You can also specify a saved view and
+the fields to set so new items appear in it. -->
+""",
     f"{POCOCK_CONFIG}/issue-tracker.md": """# Issue tracker: Local Markdown
 
 Resolve all paths from the project root. Use the paths in this project configuration
@@ -164,31 +178,36 @@ def _write_starter(path: Path, content: str) -> None:
         raise PrepareError(f"{path}: could not create starter file: {error}") from error
 
 
-def _ensure_agent_skills(instructions: Path) -> tuple[str, ...]:
+def _missing_links(content: bytes, paths: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(
+        path for path in paths
+        if not re.search(
+            rb"(?<![\w./-])" + re.escape(path.encode()) + rb"(?![\w./-])",
+            content,
+        )
+    )
+
+
+def _ensure_instruction_links(instructions: Path) -> tuple[str, ...]:
     # Lock across reading and appending so two prepares cannot add duplicate blocks.
     with instructions.open("rb") as stream:
         fcntl.flock(stream, fcntl.LOCK_EX)
         original = stream.read()
+        missing_backlog = _missing_links(original, (BACKLOG_PATH,))
         block = re.search(
             rb"(?m)^ {0,3}##[ \t]+Agent skills(?:[ \t]+#+)?[ \t]*\r?$[\s\S]*?"
             rb"(?=^ {0,3}#{1,2}[ \t]|\Z)",
             original,
         )
         if block:
-            return tuple(
-                path for path in SKILL_PATHS
-                if not re.search(
-                    rb"(?<![\w./-])" + re.escape(path.encode()) + rb"(?![\w./-])",
-                    block.group(),
-                )
-            )
+            return _missing_links(block.group(), SKILL_PATHS) + missing_backlog
         newline = b"\r\n" if b"\r\n" in original else b"\n"
         separator = b""
         if original and not original.endswith(newline * 2):
             separator = newline if original.endswith(b"\n") else newline * 2
         with instructions.open("ab") as append_stream:
             append_stream.write(separator + AGENT_SKILLS_BLOCK.encode().replace(b"\n", newline))
-    return ()
+    return missing_backlog
 
 
 def prepare_project(directory: Path) -> tuple[Path, tuple[str, ...]]:
@@ -242,7 +261,7 @@ def prepare_project(directory: Path) -> tuple[Path, tuple[str, ...]]:
         (private / name).mkdir(exist_ok=True)
     for name, content in STARTER_FILES.items():
         _write_starter(private / name, content)
-    missing_links = _ensure_agent_skills(private / INSTRUCTIONS)
+    missing_links = _ensure_instruction_links(private / INSTRUCTIONS)
     try:
         link.symlink_to(LINK_TARGET)
     except FileExistsError:

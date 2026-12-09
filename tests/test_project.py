@@ -60,6 +60,11 @@ def test_prepare_from_subdirectory_keeps_private_context_out_of_main_index(repo,
     for name in SKILL_DOCS:
         assert f"`.private/config/matt-pocock/{name}`" in instructions
         assert (config / name).is_file()
+    project_instructions, agent_skills = instructions.split("## Agent skills")
+    assert "`.private/config/backlog.md`" in project_instructions
+    assert "backlog.md" not in agent_skills
+    assert ".private/docs/backlog.md" in (private / "config/backlog.md").read_text()
+    assert not (config / "backlog.md").exists()
     tracker = (config / "issue-tracker.md").read_text()
     for convention in (
         ".private/docs/specs/<feature-slug>.md",
@@ -143,6 +148,9 @@ def test_prepare_preserves_custom_skill_settings_and_warns_about_missing_links(r
     config = private / "config/matt-pocock"
     tracker = config / "issue-tracker.md"
     tracker.write_text("# External tracker\n\nUse the team's private tracker.\n")
+    backlog = private / "config/backlog.md"
+    custom_backlog = b"# Backlog\n\nUse issues with the epic label in the team's tracker.\n"
+    backlog.write_bytes(custom_backlog)
     labels = config / "triage-labels.md"
     original_labels = labels.read_bytes()
     labels.unlink()
@@ -152,11 +160,14 @@ def test_prepare_preserves_custom_skill_settings_and_warns_about_missing_links(r
     assert result.exit_code == 0, result.stderr
     assert "Prepared private context" in result.stdout
     assert "missing links" in result.stderr
+    assert ".private/config/backlog.md" in result.stderr
     assert ".private/config/matt-pocock/triage-labels.md" in result.stderr
     assert ".private/config/matt-pocock/domain.md" in result.stderr
     assert "issue-tracker.md" not in result.stderr
     assert instructions.read_bytes() == custom
     assert tracker.read_text() == "# External tracker\n\nUse the team's private tracker.\n"
+    assert backlog.read_bytes() == custom_backlog
+    assert not (private / "docs/backlog.md").exists()
     assert labels.read_bytes() == original_labels
 
 
