@@ -1,4 +1,5 @@
-# Engineering and productivity skills from mattpocock/skills v1.3.2.
+# Engineering and productivity skills from mattpocock/skills v1.3.2,
+# with two adaptations from krasilnikovV/skills.
 
 [[skills]]
 url = "https://github.com/mattpocock/skills.git"
@@ -22,15 +23,15 @@ path = "skills/engineering/diagnosing-bugs"
 sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
 
 [[skills]]
-url = "https://github.com/mattpocock/skills.git"
-path = "skills/engineering/domain-modeling"
-sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+url = "https://github.com/krasilnikovV/skills.git"
+path = "skills/domain-modeling"
+sha = "209ac6f740d4ee7e1123f13c76c72609b000a3a8"
 allow_implicit_invocation = true
 
 [[skills]]
-url = "https://github.com/mattpocock/skills.git"
-path = "skills/engineering/grill-with-docs"
-sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+url = "https://github.com/krasilnikovV/skills.git"
+path = "skills/grill-with-docs"
+sha = "209ac6f740d4ee7e1123f13c76c72609b000a3a8"
 allow_implicit_invocation = false
 
 [[skills]]

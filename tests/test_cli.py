@@ -24,13 +24,11 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
     def install(selection, home, *, dry_run, report):
         assert home == tmp_path
         assert dry_run
-        expected = {
+        upstream = {
             "skills/engineering/ask-matt": None,
             "skills/engineering/code-review": True,
             "skills/engineering/codebase-design": None,
             "skills/engineering/diagnosing-bugs": None,
-            "skills/engineering/domain-modeling": True,
-            "skills/engineering/grill-with-docs": False,
             "skills/engineering/implement-spec": False,
             "skills/engineering/implement": None,
             "skills/engineering/improve-codebase-architecture": None,
@@ -52,10 +50,29 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
             "skills/productivity/wait-what": None,
             "skills/productivity/writing-for-agents": True,
         }
+        adaptations = {
+            "skills/domain-modeling": True,
+            "skills/grill-with-docs": False,
+        }
+        expected = [
+            SkillSelection(
+                "https://github.com/mattpocock/skills.git",
+                path,
+                "d1478fcb140db0b93c0c8df17bcfd311844749d0",
+                implicit,
+            )
+            for path, implicit in upstream.items()
+        ] + [
+            SkillSelection(
+                "https://github.com/krasilnikovV/skills.git",
+                path,
+                "209ac6f740d4ee7e1123f13c76c72609b000a3a8",
+                implicit,
+            )
+            for path, implicit in adaptations.items()
+        ]
         assert len(selection) == len(expected) == 26
-        assert {skill.url for skill in selection} == {"https://github.com/mattpocock/skills.git"}
-        assert {skill.sha for skill in selection} == {"d1478fcb140db0b93c0c8df17bcfd311844749d0"}
-        assert {skill.path: skill.allow_implicit_invocation for skill in selection} == expected
+        assert {skill.path: skill for skill in selection} == {skill.path: skill for skill in expected}
         return []
 
     monkeypatch.setattr(cli, "sync_skills", install)

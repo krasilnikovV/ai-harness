@@ -1,9 +1,12 @@
 # AI Harness
 
 Restore a user-level Codex CLI skill set on macOS or Linux. The starter profile
-installs 26 engineering and productivity skills from
+installs 26 engineering and productivity skills from two pinned Git commits.
+It takes `grill-with-docs` and `domain-modeling` from
+[krasilnikovV/skills](https://github.com/krasilnikovV/skills/tree/209ac6f740d4ee7e1123f13c76c72609b000a3a8)
+and the other 24 skills from
 [Matt Pocock's skills v1.3.2](https://github.com/mattpocock/skills/tree/v1.3.2)
-at a pinned Git commit. It includes `triage` and `wayfinder` and excludes
+at a pinned commit. It includes `triage` and `wayfinder` and excludes
 `setup-matt-pocock-skills`.
 
 ## Install the starter set
@@ -38,7 +41,8 @@ Use the [upstream templates](https://github.com/mattpocock/skills/tree/d1478fcb1
 as a starting point.
 
 When updating an older starter installation, run `ai-harness skills sync --dry-run`
-to preview removal of any Harness-managed `setup-matt-pocock-skills` installation.
+to preview updates to `grill-with-docs` and `domain-modeling`, and removal of any
+Harness-managed `setup-matt-pocock-skills` installation.
 
 ## Use a personal profile
 
