@@ -1,6 +1,4 @@
-import fcntl
 import os
-import re
 import stat
 import subprocess
 import tempfile
@@ -15,40 +13,31 @@ PRIVATE = ".private"
 INSTRUCTIONS = "AGENTS.md"
 LINK_TARGET = ".private/AGENTS.md"
 EXCLUSIONS = (b"/.private/", b"/AGENTS.md")
-POCOCK_CONFIG = "config/matt-pocock"
-BACKLOG_CONFIG = "config/backlog.md"
-BACKLOG_PATH = f"{PRIVATE}/{BACKLOG_CONFIG}"
-DIRECTORIES = (
-    "docs", "docs/adr", "docs/specs", "tickets", "plans",
-    "config", POCOCK_CONFIG,
-)
-SKILL_DOCS = {
-    "Issue tracker": "issue-tracker.md",
-    "Triage labels": "triage-labels.md",
-    "Domain docs": "domain.md",
-}
-SKILL_PATHS = tuple(f".private/{POCOCK_CONFIG}/{name}" for name in SKILL_DOCS.values())
-AGENT_SKILLS_BLOCK = "## Agent skills\n" + "".join(
-    f"\n### {heading}\n\nSee `{path}`.\n"
-    for heading, path in zip(SKILL_DOCS, SKILL_PATHS)
-)
-STARTER_FILES = {
-    INSTRUCTIONS: f"""# Project instructions
+AGENT_DOCS = "docs/agents"
+STARTER_INSTRUCTIONS = f"""# Project instructions
 
-Paths are relative to the project root.
+Paths are relative to the project root. Keep private context in `.private/`.
 
-- Read `.private/docs/architecture.md` for the project architecture and
-  `.private/docs/adr/` for architecture decisions.
-- Read `.private/GLOSSARY.md` for project terminology.
-- Keep specifications in `.private/docs/specs/`, tickets in
-  `.private/tickets/`, and work plans in `.private/plans/`.
-- Keep private context in the separate Git repository at `.private/`.
-- When reading or updating the backlog, follow `{BACKLOG_PATH}`.
+## Project documents
 
-""" + AGENT_SKILLS_BLOCK,
-    "GLOSSARY.md": "# Glossary\n",
-    "docs/architecture.md": "# Architecture\n",
-    BACKLOG_CONFIG: """# Backlog
+- Product goals and requirements go in `.private/docs/product.md`.
+- Roadmap and milestones, if kept separately, go in `.private/docs/roadmap.md`.
+- Architecture goes in `.private/docs/architecture.md` and decision records in
+  `.private/docs/adr/`.
+- Project terminology goes in `.private/GLOSSARY.md`.
+- Coding standards go in `.private/docs/CODING_STANDARDS.md`.
+
+## Agent skills
+
+- For specifications, feature designs, tickets, and implementation plans, read
+  `.private/{AGENT_DOCS}/issue-tracker.md`.
+- When choosing a ticket status, read `.private/{AGENT_DOCS}/triage-labels.md`.
+- For domain modeling and architectural decisions, read `.private/{AGENT_DOCS}/domain.md`.
+- For backlog location and conventions, read `.private/{AGENT_DOCS}/backlog.md`.
+"""
+
+STARTER_SETTINGS = {
+    "backlog.md": """# Backlog
 
 Read and update the backlog in `.private/docs/backlog.md` relative to the project
 root. Create the file when adding the first backlog item if it does not exist.
@@ -59,49 +48,53 @@ belong to the backlog. For example, read issues with the label `epic` and
 apply that label when adding an item. You can also specify a saved view and
 the fields to set so new items appear in it. -->
 """,
-    f"{POCOCK_CONFIG}/issue-tracker.md": """# Issue tracker: Local Markdown
+    "issue-tracker.md": f"""# Issue tracker: Local Markdown
 
-Resolve all paths from the project root. Use the paths in this project configuration
-when a skill gives a different example path, including `.scratch/`.
+Resolve all paths from the project root. The local tracker is in `.private/.scratch/`.
 
 ## Conventions
 
-- Publish each specification to `.private/docs/specs/<feature-slug>.md`.
-- Publish one implementation ticket per file at
-  `.private/tickets/<feature-slug>/<NN>-<slug>.md`. Create parent directories as needed.
+- Publish one specification per feature at `.private/.scratch/<feature>/spec.md`.
+  Save the feature design as `design.md` beside the specification when needed.
+- Publish tickets at `.private/.scratch/<feature>/issues/<NN>-<slug>.md`, one
+  file per ticket. Link each ticket to `../spec.md`.
+- Save implementation plans, when needed, at
+  `.private/.scratch/<feature>/plans/<NN>-<slug>.md`, using the ticket filename.
+  Create directories when writing the first file.
 - Number tickets from `01` in dependency order. Use `Blocked by` near the top
   to list blocker numbers or titles, or `None` if there are no blockers.
 - Record the triage state in `Status` near the top. New implementation tickets
   use the value mapped to `ready-for-agent` in
-  `.private/config/matt-pocock/triage-labels.md` unless directed otherwise.
+  `.private/{AGENT_DOCS}/triage-labels.md` unless directed otherwise.
 - Fetch tickets by path or by number within the feature. Append comments under
   `## Comments` in the relevant file.
 
 ## Wayfinding operations
 
-- Store the map at `.private/tickets/<effort>/map.md`. Store each decision in
-  a child ticket at `.private/tickets/<effort>/<NN>-<slug>.md`, numbered from `01`.
+- Store the map at `.private/.scratch/<effort>/map.md`. Store each decision in
+  a child ticket at `.private/.scratch/<effort>/issues/<NN>-<slug>.md`, numbered from `01`.
 - Record the question in the ticket body and its `Type` near the top
   (`research`, `prototype`, `grilling`, or `task`).
 - Record dependencies by ticket number in `Blocked by`. All blockers must
   have `Status: resolved` before a ticket can be taken.
-- Find the frontier by scanning the effort directory for decision tickets with a
+- Find the frontier by scanning the effort's `issues/` for decision tickets with a
   `Type` field that are open, unblocked, and unclaimed. Take the lowest number.
 - Claim the ticket by saving `Status: claimed` before working on it.
 - Resolve the ticket by adding an `## Answer` section and setting
   `Status: resolved`. Add a short summary and link to the ticket in
   the map's Decisions so far section.
 """,
-    f"{POCOCK_CONFIG}/domain.md": """# Domain docs
+    "domain.md": """# Domain docs
 
 Resolve all paths from the project root. This project uses one domain context
 by default. Read `.private/GLOSSARY.md` for terminology and relevant decisions
 in `.private/docs/adr/`. Record new terms and decisions in those locations.
+Name new ADRs `YYYYMMDDTHHMMSSZ-<decision-slug>.md` using UTC.
 
 If the project uses multiple contexts and `.private/GLOSSARY-MAP.md` exists,
 read it first and follow its links to the relevant glossaries and ADRs.
 """,
-    f"{POCOCK_CONFIG}/triage-labels.md": """# Triage labels
+    "triage-labels.md": """# Triage labels
 
 | State role | Local Status value |
 | --- | --- |
@@ -178,39 +171,7 @@ def _write_starter(path: Path, content: str) -> None:
         raise PrepareError(f"{path}: could not create starter file: {error}") from error
 
 
-def _missing_links(content: bytes, paths: tuple[str, ...]) -> tuple[str, ...]:
-    return tuple(
-        path for path in paths
-        if not re.search(
-            rb"(?<![\w./-])" + re.escape(path.encode()) + rb"(?![\w./-])",
-            content,
-        )
-    )
-
-
-def _ensure_instruction_links(instructions: Path) -> tuple[str, ...]:
-    # Lock across reading and appending so two prepares cannot add duplicate blocks.
-    with instructions.open("rb") as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX)
-        original = stream.read()
-        missing_backlog = _missing_links(original, (BACKLOG_PATH,))
-        block = re.search(
-            rb"(?m)^ {0,3}##[ \t]+Agent skills(?:[ \t]+#+)?[ \t]*\r?$[\s\S]*?"
-            rb"(?=^ {0,3}#{1,2}[ \t]|\Z)",
-            original,
-        )
-        if block:
-            return _missing_links(block.group(), SKILL_PATHS) + missing_backlog
-        newline = b"\r\n" if b"\r\n" in original else b"\n"
-        separator = b""
-        if original and not original.endswith(newline * 2):
-            separator = newline if original.endswith(b"\n") else newline * 2
-        with instructions.open("ab") as append_stream:
-            append_stream.write(separator + AGENT_SKILLS_BLOCK.encode().replace(b"\n", newline))
-    return missing_backlog
-
-
-def prepare_project(directory: Path) -> tuple[Path, tuple[str, ...]]:
+def prepare_project(directory: Path) -> Path:
     root = _git_path(directory, "--show-toplevel")
     git_dir = _git_path(root, "--absolute-git-dir")
     common_dir = _git_path(root, "--path-format=absolute", "--git-common-dir")
@@ -242,10 +203,14 @@ def prepare_project(directory: Path) -> tuple[Path, tuple[str, ...]]:
         or _git_path(private, "--path-format=absolute", "--git-common-dir").resolve() != private_git
     ):
         raise PrepareError(f"{private_git}: expected a standalone Git repository")
-    for name in DIRECTORIES:
-        _expect_type(private / name, "directory")
-    for name in STARTER_FILES:
-        _expect_type(private / name, "file")
+    instructions = private / INSTRUCTIONS
+    has_instructions = _expect_type(instructions, "file")
+    agent_docs = private / AGENT_DOCS
+    if not has_instructions:
+        _expect_type(agent_docs.parent, "directory")
+        _expect_type(agent_docs, "directory")
+        for name in STARTER_SETTINGS:
+            _expect_type(agent_docs / name, "file")
 
     exclude = _git_path(root, "--path-format=absolute", "--git-path", "info/exclude")
     _add_exclusions(exclude)
@@ -257,14 +222,15 @@ def prepare_project(directory: Path) -> tuple[Path, tuple[str, ...]]:
     private.mkdir(exist_ok=True)
     if not has_git:
         _git(private, "init", "--template=")
-    for name in DIRECTORIES:
-        (private / name).mkdir(exist_ok=True)
-    for name, content in STARTER_FILES.items():
-        _write_starter(private / name, content)
-    missing_links = _ensure_instruction_links(private / INSTRUCTIONS)
+    if not has_instructions:
+        agent_docs.mkdir(parents=True, exist_ok=True)
+        for name, content in STARTER_SETTINGS.items():
+            _write_starter(agent_docs / name, content)
+        # Existing instructions mark a configured project, so publish them last.
+        _write_starter(instructions, STARTER_INSTRUCTIONS)
     try:
         link.symlink_to(LINK_TARGET)
     except FileExistsError:
         if not link.is_symlink() or os.readlink(link) != LINK_TARGET:
             raise
-    return private, missing_links
+    return private

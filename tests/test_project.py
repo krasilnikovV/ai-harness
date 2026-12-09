@@ -8,7 +8,7 @@ from ai_harness import project
 from ai_harness.cli import app
 
 
-SKILL_DOCS = ("issue-tracker.md", "domain.md", "triage-labels.md")
+SETTINGS = ("issue-tracker.md", "domain.md", "triage-labels.md", "backlog.md")
 
 
 def git(directory, *args, check=True):
@@ -52,24 +52,34 @@ def test_prepare_from_subdirectory_keeps_private_context_out_of_main_index(repo,
     assert str(private) in result.stdout
     assert os.readlink(repo / "AGENTS.md") == ".private/AGENTS.md"
     instructions = (private / "AGENTS.md").read_text()
-    for path in ("docs/architecture.md", "docs/specs", "docs/adr", "GLOSSARY.md", "tickets", "plans"):
+    for path in (
+        "docs/product.md", "docs/roadmap.md", "docs/architecture.md", "docs/adr",
+        "GLOSSARY.md", "docs/CODING_STANDARDS.md",
+    ):
         assert f".private/{path}" in instructions
-        assert (private / path).exists()
+    paths = sorted(
+        str(path.relative_to(private))
+        for path in private.rglob("*")
+        if ".git" not in path.relative_to(private).parts
+    )
+    assert paths == [
+        "AGENTS.md", "docs", "docs/agents",
+        *(f"docs/agents/{name}" for name in sorted(SETTINGS)),
+    ]
     assert instructions.count("## Agent skills") == 1
-    config = private / "config/matt-pocock"
-    for name in SKILL_DOCS:
-        assert f"`.private/config/matt-pocock/{name}`" in instructions
-        assert (config / name).is_file()
-    project_instructions, agent_skills = instructions.split("## Agent skills")
-    assert "`.private/config/backlog.md`" in project_instructions
-    assert "backlog.md" not in agent_skills
-    assert ".private/docs/backlog.md" in (private / "config/backlog.md").read_text()
-    assert not (config / "backlog.md").exists()
+    config = private / "docs/agents"
+    for name in SETTINGS:
+        assert f"`.private/docs/agents/{name}`" in instructions
+    assert ".private/docs/backlog.md" in (config / "backlog.md").read_text()
     tracker = (config / "issue-tracker.md").read_text()
     for convention in (
-        ".private/docs/specs/<feature-slug>.md",
-        ".private/tickets/<feature-slug>/<NN>-<slug>.md",
-        ".private/tickets/<effort>/map.md",
+        ".private/.scratch/<feature>/spec.md",
+        "design.md",
+        ".private/.scratch/<feature>/issues/<NN>-<slug>.md",
+        "../spec.md",
+        ".private/.scratch/<feature>/plans/<NN>-<slug>.md",
+        ".private/.scratch/<effort>/map.md",
+        ".private/docs/agents/triage-labels.md",
         "Wayfinding operations",
         "Blocked by",
         "Status",
@@ -78,6 +88,7 @@ def test_prepare_from_subdirectory_keeps_private_context_out_of_main_index(repo,
     domain = (config / "domain.md").read_text()
     assert ".private/GLOSSARY.md" in domain
     assert ".private/docs/adr/" in domain
+    assert "YYYYMMDDTHHMMSSZ-<decision-slug>.md" in domain
     labels = (config / "triage-labels.md").read_text()
     for role in ("needs-triage", "needs-info", "ready-for-agent", "ready-for-human", "wontfix"):
         assert f"| {role} | {role} |" in labels
@@ -85,19 +96,21 @@ def test_prepare_from_subdirectory_keeps_private_context_out_of_main_index(repo,
     assert git(private, "rev-parse", "--verify", "HEAD", check=False).returncode != 0
     assert git(private, "remote").stdout == ""
 
-    (private / "docs/specs/example.md").touch()
-    ignored = git(repo, "check-ignore", "-v", ".private/docs/specs/example.md", "AGENTS.md").stdout
+    spec = private / ".scratch/example/spec.md"
+    spec.parent.mkdir(parents=True)
+    spec.touch()
+    ignored = git(repo, "check-ignore", "-v", ".private/.scratch/example/spec.md", "AGENTS.md").stdout
     assert ".git/info/exclude:1:/.private/" in ignored
     assert ".git/info/exclude:2:/AGENTS.md" in ignored
     git(repo, "add", "-A")
     assert git(repo, "ls-files").stdout.splitlines() == ["src/example.py"]
     assert git(repo, "diff", "--cached", "--name-only").stdout.splitlines() == ["src/example.py"]
-    assert "docs/specs/example.md" in git(private, "ls-files", "--others", "--exclude-standard").stdout
     private_files = git(private, "ls-files", "--others", "--exclude-standard").stdout.splitlines()
-    assert all(f"config/matt-pocock/{name}" in private_files for name in SKILL_DOCS)
+    assert ".scratch/example/spec.md" in private_files
+    assert all(f"docs/agents/{name}" in private_files for name in SETTINGS)
 
 
-def test_prepare_restores_missing_elements_and_preserves_existing_content(repo):
+def test_prepare_repairs_git_setup_and_preserves_existing_content(repo):
     exclude = repo / ".git/info/exclude"
     exclude.parent.mkdir()
     exclude.write_bytes(b"# kept\n/local-only")
@@ -113,30 +126,32 @@ def test_prepare_restores_missing_elements_and_preserves_existing_content(repo):
     instructions.write_text("# Edited instructions\n")
     first_exclude = exclude.read_bytes()
     assert first_exclude == b"# kept\n/local-only\n/.private/\n/AGENTS.md\n"
-    (private / "plans").rmdir()
+    exclude.write_bytes(b"# kept\n/local-only")
+    (repo / "AGENTS.md").unlink()
+    labels = private / "docs/agents/triage-labels.md"
+    labels.unlink()
+    architecture = private / "docs/architecture.md"
+    architecture.write_text("# Edited architecture\n")
     result = prepare()
     assert result.exit_code == 0, result.stderr
-    appended = instructions.read_text()
-    assert appended.startswith("# Edited instructions\n\n## Agent skills\n")
-    assert prepare().exit_code == 0
-    assert instructions.read_text() == appended
-    assert (private / "plans").is_dir()
-
-    (private / "docs/architecture.md").write_text("# Edited architecture\n")
-    instructions.unlink()
-    (private / "tickets").rmdir()
-    result = prepare()
-    assert result.exit_code == 0, result.stderr
-    assert (repo / "AGENTS.md").is_file()
-    assert (private / "tickets").is_dir()
-    assert (private / "docs/architecture.md").read_text() == "# Edited architecture\n"
+    assert result.stderr == ""
+    assert os.readlink(repo / "AGENTS.md") == ".private/AGENTS.md"
+    assert instructions.read_text() == "# Edited instructions\n"
+    assert not labels.exists()
+    assert architecture.read_text() == "# Edited architecture\n"
     assert exclude.read_bytes() == first_exclude
     assert hook.read_bytes() == b"#!/bin/sh\nexit 0\n"
     assert hook.stat().st_mode & 0o777 == 0o755
 
+    paths = (exclude, instructions, repo / "AGENTS.md")
+    mtimes = [path.lstat().st_mtime_ns for path in paths]
+    result = prepare()
+    assert result.exit_code == 0, result.stderr
+    assert result.stderr == ""
+    assert [path.lstat().st_mtime_ns for path in paths] == mtimes
 
-def test_prepare_preserves_custom_skill_settings_and_warns_about_missing_links(repo):
-    assert prepare().exit_code == 0
+
+def test_prepare_preserves_existing_project_with_legacy_settings(repo):
     private = repo / ".private"
     instructions = private / "AGENTS.md"
     custom = (
@@ -144,31 +159,26 @@ def test_prepare_preserves_custom_skill_settings_and_warns_about_missing_links(r
         b"### Issue tracker\r\n\r\n[Tracker](.private/config/matt-pocock/issue-tracker.md)\r\n"
         b"\r\n## Other section\r\n\r\nSee `.private/config/matt-pocock/domain.md`.\r\n"
     )
-    instructions.write_bytes(custom)
     config = private / "config/matt-pocock"
+    config.mkdir(parents=True)
+    instructions.write_bytes(custom)
     tracker = config / "issue-tracker.md"
     tracker.write_text("# External tracker\n\nUse the team's private tracker.\n")
     backlog = private / "config/backlog.md"
     custom_backlog = b"# Backlog\n\nUse issues with the epic label in the team's tracker.\n"
     backlog.write_bytes(custom_backlog)
-    labels = config / "triage-labels.md"
-    original_labels = labels.read_bytes()
-    labels.unlink()
-
     result = prepare()
 
     assert result.exit_code == 0, result.stderr
     assert "Prepared private context" in result.stdout
-    assert "missing links" in result.stderr
-    assert ".private/config/backlog.md" in result.stderr
-    assert ".private/config/matt-pocock/triage-labels.md" in result.stderr
-    assert ".private/config/matt-pocock/domain.md" in result.stderr
-    assert "issue-tracker.md" not in result.stderr
+    assert result.stderr == ""
+    assert git(private, "rev-parse", "--show-toplevel").stdout.strip() == str(private.resolve())
+    assert os.readlink(repo / "AGENTS.md") == ".private/AGENTS.md"
     assert instructions.read_bytes() == custom
     assert tracker.read_text() == "# External tracker\n\nUse the team's private tracker.\n"
     assert backlog.read_bytes() == custom_backlog
-    assert not (private / "docs/backlog.md").exists()
-    assert labels.read_bytes() == original_labels
+    assert not (private / "docs").exists()
+    assert sorted(path.name for path in config.iterdir()) == ["issue-tracker.md"]
 
 
 @pytest.mark.parametrize("conflict", ["tracked", "file", "link", "tracked private", "config"])
@@ -180,7 +190,7 @@ def test_prepare_rejects_conflicts_before_writing(repo, conflict):
         (repo / ".private").mkdir()
         path = repo / ".private/tracked.md"
     elif conflict == "config":
-        path = repo / ".private/config/matt-pocock/domain.md"
+        path = repo / ".private/docs/agents/domain.md"
         path.mkdir(parents=True)
     else:
         path = repo / "AGENTS.md"
@@ -209,22 +219,34 @@ def test_prepare_rejects_conflicts_before_writing(repo, conflict):
 
 
 def test_prepare_can_resume_after_write_failure(repo, monkeypatch):
+    private = repo / ".private"
+    config = private / "docs/agents"
+    original_publish = os.link
+
     def fail_publish(source, path):
-        assert "/.private/" in (repo / ".git/info/exclude").read_text()
-        raise PermissionError(13, "simulated write failure", path)
+        if path.name == "domain.md":
+            assert "/.private/" in (repo / ".git/info/exclude").read_text()
+            raise PermissionError(13, "simulated write failure", path)
+        original_publish(source, path)
 
     with monkeypatch.context() as failed:
         failed.setattr(project.os, "link", fail_publish)
         result = prepare()
     assert result.exit_code == 1
     assert result.stdout == ""
-    assert str(repo / ".private/AGENTS.md") in result.stderr
+    assert str(config / "domain.md") in result.stderr
     assert "simulated write failure" in result.stderr
-    assert not (repo / ".private/AGENTS.md").exists()
+    assert not (private / "AGENTS.md").exists()
     assert not (repo / "AGENTS.md").is_symlink()
+    tracker = config / "issue-tracker.md"
+    tracker.write_text("# Use the team's private tracker\n")
+
     result = prepare()
+
     assert result.exit_code == 0, result.stderr
     assert (repo / "AGENTS.md").is_file()
+    assert tracker.read_text() == "# Use the team's private tracker\n"
+    assert all((config / name).is_file() for name in SETTINGS)
 
 
 def test_prepare_refuses_to_create_context_when_project_overrides_exclusion(repo):

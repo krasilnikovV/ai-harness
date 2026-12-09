@@ -63,17 +63,10 @@ def disable_plugins(
 def prepare() -> None:
     """Prepare private context in the current Git project."""
     try:
-        destination, missing_links = prepare_project(Path.cwd())
+        destination = prepare_project(Path.cwd())
     except (PrepareError, OSError) as error:
         Console(stderr=True).print(Text(f"ai-harness: {error}"), soft_wrap=True)
         raise typer.Exit(code=1) from error
-    if missing_links:
-        paths = ", ".join(missing_links)
-        Console(stderr=True).print(
-            Text(f"ai-harness: warning: {destination / 'AGENTS.md'}: "
-                 f"missing links to project settings: {paths}"),
-            soft_wrap=True,
-        )
     Console().print(Text(f"Prepared private context at {destination}"), soft_wrap=True)
 
 
