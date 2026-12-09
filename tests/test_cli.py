@@ -50,15 +50,17 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
             "skills/productivity/wait-what": None,
             "skills/productivity/writing-for-agents": True,
         }
-        adaptations = {
+        personal_repo = {
+            "skills/backlog-refinement": False,
             "skills/domain-modeling": True,
             "skills/grill-with-docs": False,
+            "skills/to-tickets-draft": False,
         }
         expected = [
             SkillSelection(
                 "https://github.com/mattpocock/skills.git",
                 path,
-                "d1478fcb140db0b93c0c8df17bcfd311844749d0",
+                "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
                 implicit,
             )
             for path, implicit in upstream.items()
@@ -66,12 +68,12 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
             SkillSelection(
                 "https://github.com/krasilnikovV/skills.git",
                 path,
-                "209ac6f740d4ee7e1123f13c76c72609b000a3a8",
+                "110d80fd8f62b9bfc95f91ce15912f830ce232ed",
                 implicit,
             )
-            for path, implicit in adaptations.items()
+            for path, implicit in personal_repo.items()
         ]
-        assert len(selection) == len(expected) == 26
+        assert len(selection) == len(expected) == 28
         assert {skill.path: skill for skill in selection} == {skill.path: skill for skill in expected}
         return []
 

@@ -1,11 +1,12 @@
 # AI Harness
 
 Restore a user-level Codex CLI skill set on macOS or Linux. The starter profile
-installs 26 engineering and productivity skills from two pinned Git commits.
-It takes `grill-with-docs` and `domain-modeling` from
-[krasilnikovV/skills](https://github.com/krasilnikovV/skills/tree/209ac6f740d4ee7e1123f13c76c72609b000a3a8)
+installs 28 engineering and productivity skills from two pinned Git commits.
+It takes `backlog-refinement`, `domain-modeling`, `grill-with-docs`, and
+`to-tickets-draft` from
+[krasilnikovV/skills](https://github.com/krasilnikovV/skills/tree/110d80fd8f62b9bfc95f91ce15912f830ce232ed)
 and the other 24 skills from
-[Matt Pocock's skills v1.3.2](https://github.com/mattpocock/skills/tree/v1.3.2)
+[Matt Pocock's skills](https://github.com/mattpocock/skills/tree/1fffdf0c54d934d4cde43044cdf7477ec5284dfd)
 at a pinned commit. It includes `triage` and `wayfinder` and excludes
 `setup-matt-pocock-skills`.
 
@@ -39,12 +40,11 @@ based on the task.
 For project-specific engineering workflows, add an `## Agent skills` section
 to the project's `AGENTS.md`. Link it to Markdown files describing the issue
 tracker, triage labels, and where the skills should read domain documentation.
-Use the [upstream templates](https://github.com/mattpocock/skills/tree/d1478fcb140db0b93c0c8df17bcfd311844749d0/skills/engineering/setup-matt-pocock-skills)
+Use the [upstream templates](https://github.com/mattpocock/skills/tree/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/engineering/setup-matt-pocock-skills)
 as a starting point.
 
 When updating an older starter installation, run `ai-harness skills sync --dry-run`
-to preview updates to `grill-with-docs` and `domain-modeling`, and removal of any
-Harness-managed `setup-matt-pocock-skills` installation.
+to preview skill additions, updates, and removals.
 
 ## Use a personal profile
 
@@ -57,7 +57,7 @@ bundled starter profile. Each profile defines the entire desired set.
 [[skills]]
 url = "https://github.com/mattpocock/skills.git"
 path = "skills/engineering/tdd"
-sha = "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+sha = "1fffdf0c54d934d4cde43044cdf7477ec5284dfd"
 ```
 
 Use a public HTTPS Git URL and add one `[[skills]]` entry per skill.
