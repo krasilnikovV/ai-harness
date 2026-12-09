@@ -16,14 +16,18 @@ With Git, Python 3.11 or newer, and uv installed, you can install Harness
 directly from GitHub without cloning the repository:
 
 ```sh
-uv tool install 'git+https://github.com/OWNER/ai-harness.git'
+uv tool install 'git+https://github.com/krasilnikovV/ai-harness.git'
 ```
 
 Replace `OWNER` with the GitHub user or organization that owns the repository.
 You can also run `uv tool install .` from a checkout or install a built wheel
 with `uv tool install /path/to/ai_harness-0.1.0-py3-none-any.whl`.
 
-To update Harness from GitHub, run `uv tool install --reinstall 'git+https://github.com/OWNER/ai-harness.git'`.
+To update Harness from GitHub, run
+
+```sh
+uv tool install --reinstall 'git+https://github.com/krasilnikovV/ai-harness.git'
+```
 
 Then run this command from any directory:
 
