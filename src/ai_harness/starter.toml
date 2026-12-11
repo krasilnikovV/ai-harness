@@ -22,3 +22,9 @@ sha = "cacf61c8bf352c970060b2a213b16cccfb162474"
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/update-project-docs"
 sha = "cacf61c8bf352c970060b2a213b16cccfb162474"
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/to-spec"
+sha = "1fffdf0c54d934d4cde43044cdf7477ec5284dfd"
+allow_implicit_invocation = false

@@ -4,7 +4,9 @@ Restore a user-level Codex CLI skill set on macOS or Linux. The starter profile
 installs the complete bundle from
 [krasilnikovV/skills](https://github.com/krasilnikovV/skills/tree/cacf61c8bf352c970060b2a213b16cccfb162474)
 at one pinned commit. It includes `backlog-refinement`, `domain-modeling`,
-`grill-with-docs`, `grilling`, and `update-project-docs`.
+`grill-with-docs`, `grilling`, and `update-project-docs`. The starter profile also
+installs Matt Pocock's [`to-spec`](https://github.com/mattpocock/skills/tree/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/engineering/to-spec)
+for manual invocation.
 
 ## Install the starter set
 
@@ -32,8 +34,8 @@ ai-harness skills sync
 
 Harness fetches the skills from public Git, installs them in
 `$HOME/.agents/skills`, and reports the commit for each skill. Open a fresh
-Codex session to select a skill from the `$` picker. Keep the starter skills
-together at the same commit so they can find their bundled dependencies.
+Codex session to select a skill from the `$` picker. Keep the skills from
+`krasilnikovV/skills` at the same commit so they can find their bundled dependencies.
 
 When updating an older starter installation, run `ai-harness skills sync --dry-run`
 to preview skill additions, updates, and removals.
