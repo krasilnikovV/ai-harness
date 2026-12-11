@@ -1,14 +1,10 @@
 # AI Harness
 
 Restore a user-level Codex CLI skill set on macOS or Linux. The starter profile
-installs 28 engineering and productivity skills from two pinned Git commits.
-It takes `backlog-refinement`, `domain-modeling`, `grill-with-docs`, and
-`to-tickets-draft` from
-[krasilnikovV/skills](https://github.com/krasilnikovV/skills/tree/110d80fd8f62b9bfc95f91ce15912f830ce232ed)
-and the other 24 skills from
-[Matt Pocock's skills](https://github.com/mattpocock/skills/tree/1fffdf0c54d934d4cde43044cdf7477ec5284dfd)
-at a pinned commit. It includes `triage` and `wayfinder` and excludes
-`setup-matt-pocock-skills`.
+installs the complete bundle from
+[krasilnikovV/skills](https://github.com/krasilnikovV/skills/tree/cacf61c8bf352c970060b2a213b16cccfb162474)
+at one pinned commit. It includes `backlog-refinement`, `domain-modeling`,
+`grill-with-docs`, `grilling`, and `update-project-docs`.
 
 ## Install the starter set
 
@@ -19,7 +15,6 @@ directly from GitHub without cloning the repository:
 uv tool install 'git+https://github.com/krasilnikovV/ai-harness.git'
 ```
 
-Replace `OWNER` with the GitHub user or organization that owns the repository.
 You can also run `uv tool install .` from a checkout or install a built wheel
 with `uv tool install /path/to/ai_harness-0.1.0-py3-none-any.whl`.
 
@@ -37,15 +32,8 @@ ai-harness skills sync
 
 Harness fetches the skills from public Git, installs them in
 `$HOME/.agents/skills`, and reports the commit for each skill. Open a fresh
-Codex session to select a skill from the `$` picker. Codex can also choose
-`code-review`, `domain-modeling`, `grilling`, `tdd`, and `writing-for-agents`
-based on the task.
-
-For project-specific engineering workflows, add an `## Agent skills` section
-to the project's `AGENTS.md`. Link it to Markdown files describing the issue
-tracker, triage labels, and where the skills should read domain documentation.
-Use the [upstream templates](https://github.com/mattpocock/skills/tree/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/engineering/setup-matt-pocock-skills)
-as a starting point.
+Codex session to select a skill from the `$` picker. Keep the starter skills
+together at the same commit so they can find their bundled dependencies.
 
 When updating an older starter installation, run `ai-harness skills sync --dry-run`
 to preview skill additions, updates, and removals.

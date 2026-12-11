@@ -24,56 +24,21 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
     def install(selection, home, *, dry_run, report):
         assert home == tmp_path
         assert dry_run
-        upstream = {
-            "skills/engineering/ask-matt": None,
-            "skills/engineering/code-review": True,
-            "skills/engineering/codebase-design": None,
-            "skills/engineering/diagnosing-bugs": None,
-            "skills/engineering/implement-spec": False,
-            "skills/engineering/implement": None,
-            "skills/engineering/improve-codebase-architecture": None,
-            "skills/engineering/pr": None,
-            "skills/engineering/prototype": None,
-            "skills/engineering/research": None,
-            "skills/engineering/retro": False,
-            "skills/engineering/tdd": True,
-            "skills/engineering/to-spec": False,
-            "skills/engineering/to-tickets": False,
-            "skills/engineering/triage": None,
-            "skills/engineering/wayfinder": None,
-            "skills/engineering/wizard": None,
-            "skills/productivity/grill-me": False,
-            "skills/productivity/grilling": True,
-            "skills/productivity/handoff": False,
-            "skills/productivity/teach": None,
-            "skills/productivity/to-questionnaire": None,
-            "skills/productivity/wait-what": None,
-            "skills/productivity/writing-for-agents": True,
-        }
-        personal_repo = {
-            "skills/backlog-refinement": False,
-            "skills/domain-modeling": True,
-            "skills/grill-with-docs": False,
-            "skills/to-tickets-draft": False,
-        }
         expected = [
             SkillSelection(
-                "https://github.com/mattpocock/skills.git",
-                path,
-                "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
-                implicit,
-            )
-            for path, implicit in upstream.items()
-        ] + [
-            SkillSelection(
                 "https://github.com/krasilnikovV/skills.git",
-                path,
-                "110d80fd8f62b9bfc95f91ce15912f830ce232ed",
-                implicit,
+                f"skills/{name}",
+                "cacf61c8bf352c970060b2a213b16cccfb162474",
             )
-            for path, implicit in personal_repo.items()
+            for name in (
+                "backlog-refinement",
+                "domain-modeling",
+                "grill-with-docs",
+                "grilling",
+                "update-project-docs",
+            )
         ]
-        assert len(selection) == len(expected) == 28
+        assert len(selection) == len(expected)
         assert {skill.path: skill for skill in selection} == {skill.path: skill for skill in expected}
         return []
 
