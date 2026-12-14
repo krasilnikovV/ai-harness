@@ -28,3 +28,9 @@ url = "https://github.com/mattpocock/skills.git"
 path = "skills/engineering/to-spec"
 sha = "1fffdf0c54d934d4cde43044cdf7477ec5284dfd"
 allow_implicit_invocation = false
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/engineering/research"
+sha = "0d74d01cbc64ca27778a49b38599f70c534e76a0"
+allow_implicit_invocation = false

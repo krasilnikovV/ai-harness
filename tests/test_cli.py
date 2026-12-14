@@ -46,6 +46,14 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
                 allow_implicit_invocation=False,
             )
         )
+        expected.append(
+            SkillSelection(
+                "https://github.com/mattpocock/skills.git",
+                "skills/engineering/research",
+                "0d74d01cbc64ca27778a49b38599f70c534e76a0",
+                allow_implicit_invocation=False,
+            )
+        )
         assert len(selection) == len(expected)
         assert {skill.path: skill for skill in selection} == {skill.path: skill for skill in expected}
         return []
