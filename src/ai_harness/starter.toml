@@ -1,27 +1,57 @@
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
-path = "skills/backlog-refinement"
-sha = "cacf61c8bf352c970060b2a213b16cccfb162474"
+path = "skills/design"
+sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/domain-modeling"
-sha = "cacf61c8bf352c970060b2a213b16cccfb162474"
+sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/grill-with-docs"
-sha = "cacf61c8bf352c970060b2a213b16cccfb162474"
+sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/grilling"
-sha = "cacf61c8bf352c970060b2a213b16cccfb162474"
+sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+
+[[skills]]
+url = "https://github.com/krasilnikovV/skills.git"
+path = "skills/implement-slice"
+sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+
+[[skills]]
+url = "https://github.com/krasilnikovV/skills.git"
+path = "skills/recommend-backlog-item"
+sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+
+[[skills]]
+url = "https://github.com/krasilnikovV/skills.git"
+path = "skills/refine-backlog"
+sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+
+[[skills]]
+url = "https://github.com/krasilnikovV/skills.git"
+path = "skills/review-backlog"
+sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+
+[[skills]]
+url = "https://github.com/krasilnikovV/skills.git"
+path = "skills/save-deferred-work"
+sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+
+[[skills]]
+url = "https://github.com/krasilnikovV/skills.git"
+path = "skills/tdd"
+sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/update-project-docs"
-sha = "cacf61c8bf352c970060b2a213b16cccfb162474"
+sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
 
 [[skills]]
 url = "https://github.com/mattpocock/skills.git"

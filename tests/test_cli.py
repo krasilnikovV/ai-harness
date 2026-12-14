@@ -28,13 +28,19 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
             SkillSelection(
                 "https://github.com/krasilnikovV/skills.git",
                 f"skills/{name}",
-                "cacf61c8bf352c970060b2a213b16cccfb162474",
+                "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed",
             )
             for name in (
-                "backlog-refinement",
+                "design",
                 "domain-modeling",
                 "grill-with-docs",
                 "grilling",
+                "implement-slice",
+                "recommend-backlog-item",
+                "refine-backlog",
+                "review-backlog",
+                "save-deferred-work",
+                "tdd",
                 "update-project-docs",
             )
         ]
