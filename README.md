@@ -6,9 +6,10 @@ installs the complete bundle from
 at one pinned commit. It includes `backlog-refinement`, `domain-modeling`,
 `grill-with-docs`, `grilling`, and `update-project-docs`. The starter profile also
 installs Matt Pocock's [`to-spec`](https://github.com/mattpocock/skills/tree/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/engineering/to-spec)
-and [`research`](https://github.com/mattpocock/skills/tree/0d74d01cbc64ca27778a49b38599f70c534e76a0/skills/engineering/research)
-for manual invocation. The `research` workflow uses a background agent to read
-primary sources and save its findings in the project.
+for manual invocation. Codex can select
+[`research`](https://github.com/mattpocock/skills/tree/0d74d01cbc64ca27778a49b38599f70c534e76a0/skills/engineering/research)
+automatically when the request calls for research. The workflow uses a
+background agent to read primary sources and save its findings in the project.
 
 ## Install the starter set
 

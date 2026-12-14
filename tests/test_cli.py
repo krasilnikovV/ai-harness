@@ -51,7 +51,7 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
                 "https://github.com/mattpocock/skills.git",
                 "skills/engineering/research",
                 "0d74d01cbc64ca27778a49b38599f70c534e76a0",
-                allow_implicit_invocation=False,
+                allow_implicit_invocation=True,
             )
         )
         assert len(selection) == len(expected)

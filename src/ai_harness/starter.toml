@@ -33,4 +33,4 @@ allow_implicit_invocation = false
 url = "https://github.com/mattpocock/skills.git"
 path = "skills/engineering/research"
 sha = "0d74d01cbc64ca27778a49b38599f70c534e76a0"
-allow_implicit_invocation = false
+allow_implicit_invocation = true
