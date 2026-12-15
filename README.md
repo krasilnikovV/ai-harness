@@ -2,12 +2,15 @@
 
 Restore a user-level Codex CLI skill set on macOS or Linux. The starter profile
 installs the complete bundle from
-[krasilnikovV/skills](https://github.com/krasilnikovV/skills/tree/07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed)
-at one pinned commit. It includes `design`, `domain-modeling`, `grill-with-docs`,
+[krasilnikovV/skills](https://github.com/krasilnikovV/skills/tree/68e40ae42c9277dc8190580cd0a2f24c8093b510)
+at one pinned commit. It includes `create-plan`, `design`, `domain-modeling`, `grill-with-docs`,
 `grilling`, `implement-slice`, `recommend-backlog-item`, `refine-backlog`,
-`review-backlog`, `save-deferred-work`, `tdd`, and `update-project-docs`.
+`review-backlog`, `save-deferred-work`, `tdd`, `update-project-docs`, and
+`verify-change`.
 The starter profile also installs Matt Pocock's
 [`to-spec`](https://github.com/mattpocock/skills/tree/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/engineering/to-spec)
+and
+[`handoff`](https://github.com/mattpocock/skills/tree/4cf254eb8ad1036500595515332f8b3030c25cce/skills/productivity/handoff)
 for manual invocation. Codex can select
 [`research`](https://github.com/mattpocock/skills/tree/0d74d01cbc64ca27778a49b38599f70c534e76a0/skills/engineering/research)
 automatically when the request calls for research. The workflow uses a

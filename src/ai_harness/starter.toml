@@ -1,57 +1,67 @@
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
+path = "skills/create-plan"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
+
+[[skills]]
+url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/design"
-sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/domain-modeling"
-sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/grill-with-docs"
-sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/grilling"
-sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/implement-slice"
-sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/recommend-backlog-item"
-sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/refine-backlog"
-sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/review-backlog"
-sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/save-deferred-work"
-sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/tdd"
-sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
 
 [[skills]]
 url = "https://github.com/krasilnikovV/skills.git"
 path = "skills/update-project-docs"
-sha = "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
+
+[[skills]]
+url = "https://github.com/krasilnikovV/skills.git"
+path = "skills/verify-change"
+sha = "68e40ae42c9277dc8190580cd0a2f24c8093b510"
 
 [[skills]]
 url = "https://github.com/mattpocock/skills.git"
@@ -64,3 +74,9 @@ url = "https://github.com/mattpocock/skills.git"
 path = "skills/engineering/research"
 sha = "0d74d01cbc64ca27778a49b38599f70c534e76a0"
 allow_implicit_invocation = true
+
+[[skills]]
+url = "https://github.com/mattpocock/skills.git"
+path = "skills/productivity/handoff"
+sha = "4cf254eb8ad1036500595515332f8b3030c25cce"
+allow_implicit_invocation = false

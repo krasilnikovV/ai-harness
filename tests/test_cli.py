@@ -28,9 +28,10 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
             SkillSelection(
                 "https://github.com/krasilnikovV/skills.git",
                 f"skills/{name}",
-                "07f433cbb9b3b2c7b731d2b6f780a64fb7e6f2ed",
+                "68e40ae42c9277dc8190580cd0a2f24c8093b510",
             )
             for name in (
+                "create-plan",
                 "design",
                 "domain-modeling",
                 "grill-with-docs",
@@ -42,6 +43,7 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
                 "save-deferred-work",
                 "tdd",
                 "update-project-docs",
+                "verify-change",
             )
         ]
         expected.append(
@@ -58,6 +60,14 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
                 "skills/engineering/research",
                 "0d74d01cbc64ca27778a49b38599f70c534e76a0",
                 allow_implicit_invocation=True,
+            )
+        )
+        expected.append(
+            SkillSelection(
+                "https://github.com/mattpocock/skills.git",
+                "skills/productivity/handoff",
+                "4cf254eb8ad1036500595515332f8b3030c25cce",
+                allow_implicit_invocation=False,
             )
         )
         assert len(selection) == len(expected)
