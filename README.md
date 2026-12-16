@@ -2,7 +2,7 @@
 
 Restore a user-level Codex CLI skill set on macOS or Linux. The starter profile
 installs the complete bundle from
-[krasilnikovV/skills](https://github.com/krasilnikovV/skills/tree/68e40ae42c9277dc8190580cd0a2f24c8093b510)
+[krasilnikovV/skills](https://github.com/krasilnikovV/skills/tree/2d0299c67aaf667be564171171bbeda6169f90fe)
 at one pinned commit. It includes `create-plan`, `design`, `domain-modeling`, `grill-with-docs`,
 `grilling`, `implement-slice`, `recommend-backlog-item`, `refine-backlog`,
 `review-backlog`, `save-deferred-work`, `tdd`, `update-project-docs`, and

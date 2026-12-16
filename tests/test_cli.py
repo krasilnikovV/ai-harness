@@ -28,7 +28,7 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
             SkillSelection(
                 "https://github.com/krasilnikovV/skills.git",
                 f"skills/{name}",
-                "68e40ae42c9277dc8190580cd0a2f24c8093b510",
+                "2d0299c67aaf667be564171171bbeda6169f90fe",
             )
             for name in (
                 "create-plan",
