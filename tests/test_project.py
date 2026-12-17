@@ -51,7 +51,11 @@ def test_prepare_from_subdirectory_keeps_private_context_out_of_main_index(repo,
     private = repo / ".private"
     assert str(private) in result.stdout
     assert os.readlink(repo / "AGENTS.md") == ".private/AGENTS.md"
-    instructions = (private / "AGENTS.md").read_text()
+    instructions = (repo / "AGENTS.md").read_text()
+    assert (
+        "Do not change any files when answering a question or carrying out a research request."
+        in instructions
+    )
     for path in (
         "docs/product.md", "docs/roadmap.md", "docs/architecture.md", "docs/adr",
         "GLOSSARY.md", "docs/CODING_STANDARDS.md",

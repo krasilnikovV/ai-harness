@@ -18,6 +18,10 @@ STARTER_INSTRUCTIONS = f"""# Project instructions
 
 Paths are relative to the project root. Keep private context in `.private/`.
 
+## File changes
+
+Do not change any files when answering a question or carrying out a research request.
+
 ## Project documents
 
 - Product goals and requirements go in `.private/docs/product.md`.
