@@ -80,3 +80,10 @@ url = "https://github.com/mattpocock/skills.git"
 path = "skills/productivity/handoff"
 sha = "4cf254eb8ad1036500595515332f8b3030c25cce"
 allow_implicit_invocation = false
+
+[[skills]]
+url = "https://github.com/adewale/good-readme.git"
+path = "skills/good-readme"
+sha = "17c42e29537ab9316339b73d57cbc74316cf01bd"
+allow_implicit_invocation = true
+description = "Use when creating, editing, or reviewing README files, including edits that are part of a broader task."

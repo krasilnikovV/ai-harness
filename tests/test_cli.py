@@ -70,6 +70,15 @@ def test_sync_uses_bundled_profile(tmp_path, monkeypatch):
                 allow_implicit_invocation=False,
             )
         )
+        expected.append(
+            SkillSelection(
+                "https://github.com/adewale/good-readme.git",
+                "skills/good-readme",
+                "17c42e29537ab9316339b73d57cbc74316cf01bd",
+                allow_implicit_invocation=True,
+                description="Use when creating, editing, or reviewing README files, including edits that are part of a broader task.",
+            )
+        )
         assert len(selection) == len(expected)
         assert {skill.path: skill for skill in selection} == {skill.path: skill for skill in expected}
         return []

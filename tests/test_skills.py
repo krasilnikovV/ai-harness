@@ -144,6 +144,18 @@ def test_profile_invocation_policy(tmp_path):
         read_profile(profile)
 
 
+def test_description_override_is_applied_to_installed_front_matter(source, tmp_path):
+    repo, sha = source
+    upstream = (repo / SELECTED / "SKILL.md").read_text()
+    description = "README edits: use for changes within broader tasks too."
+    selected = SkillSelection(repo.as_uri(), SELECTED, sha, description=description)
+    installed, _ = sync_skill(selected, tmp_path / "home")
+    _, front_matter, body = (installed / "SKILL.md").read_text().split("---\n", 2)
+    assert YAML(typ="safe").load(front_matter)["description"] == description
+    assert body == upstream.split("---\n", 2)[2]
+    assert (repo / SELECTED / "SKILL.md").read_text() == upstream
+
+
 def test_invocation_policy_switches_and_preserves_source(source, tmp_path):
     repo, sha = source
     home = tmp_path / "home"

@@ -12,6 +12,7 @@ from copy import copy
 from dataclasses import dataclass
 from importlib.resources import files
 from importlib.resources.abc import Traversable
+from io import StringIO
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -28,6 +29,7 @@ class SkillSelection:
     path: str
     sha: str | None = None
     allow_implicit_invocation: bool | None = None
+    description: str | None = None
 
 
 def select_profile(explicit: Path | None, home: Path) -> Traversable:
@@ -54,11 +56,15 @@ def read_profile(path: Traversable) -> list[SkillSelection]:
     selections = []
     for entry in entries:
         if (not isinstance(entry, dict) or not {"url", "path"} <= entry.keys()
-                or entry.keys() - {"url", "path", "sha", "allow_implicit_invocation"}
+                or entry.keys() - {"url", "path", "sha", "allow_implicit_invocation", "description"}
                 or not all(isinstance(entry[key], str) for key in ("url", "path", "sha") if key in entry)):
             raise SyncError("The skill entry must contain string fields url, path and optional sha")
         if "allow_implicit_invocation" in entry and not isinstance(entry["allow_implicit_invocation"], bool):
             raise SyncError("allow_implicit_invocation must be a boolean")
+        if "description" in entry and (
+            not isinstance(entry["description"], str) or not entry["description"].strip()
+        ):
+            raise SyncError("description must be a nonempty string")
         selection = SkillSelection(**entry)
         try:
             url = urlsplit(selection.url)
@@ -76,7 +82,7 @@ def read_profile(path: Traversable) -> list[SkillSelection]:
             raise SyncError("The skill sha must be a full 40-character Git commit SHA")
         selections.append(SkillSelection(selection.url, selection.path,
                                          selection.sha.lower() if selection.sha else None,
-                                         selection.allow_implicit_invocation))
+                                         selection.allow_implicit_invocation, selection.description))
     return selections
 
 
@@ -136,12 +142,12 @@ def _write_tree(repo: Path, env: dict[str, str], tree: str, staging: Path) -> No
         destination.chmod(0o755 if mode == b"100755" else 0o644)
 
 
-def _prepare_codex_skill(staging: Path, allow_implicit_invocation: bool | None) -> str:
+def _prepare_codex_skill(staging: Path, selection: SkillSelection) -> str:
     instructions = staging / "SKILL.md"
     if not instructions.is_file():
         raise SyncError("The selected directory has no SKILL.md file")
 
-    lines = instructions.read_text(encoding="utf-8").splitlines()
+    lines = instructions.read_text(encoding="utf-8").split("\n")
     yaml = YAML(typ="rt")
     try:
         if not lines or lines[0] != "---":
@@ -161,6 +167,11 @@ def _prepare_codex_skill(staging: Path, allow_implicit_invocation: bool | None) 
     description = front_matter.get("description")
     if not isinstance(description, str) or not description.strip():
         raise SyncError("SKILL.md must have a nonempty description")
+    if selection.description is not None and selection.description != description:
+        front_matter["description"] = selection.description
+        output = StringIO()
+        yaml.dump(front_matter, output)
+        instructions.write_text("---\n" + output.getvalue() + "\n".join(lines[end:]), encoding="utf-8")
 
     metadata_path = staging / "agents" / "openai.yaml"
     try:
@@ -175,7 +186,7 @@ def _prepare_codex_skill(staging: Path, allow_implicit_invocation: bool | None) 
         if not isinstance(policy, MutableMapping):
             raise SyncError("policy in agents/openai.yaml must be a YAML mapping")
         source_value = policy.get("allow_implicit_invocation")
-        value = allow_implicit_invocation
+        value = selection.allow_implicit_invocation
         if value is None:
             value = source_value if isinstance(source_value, bool) else False
         if source_value is value:
@@ -271,7 +282,7 @@ def sync_skills(selections: list[SkillSelection], home: Path, *, dry_run: bool =
                 staging = temporary / f"skill-{index}"
                 staging.mkdir()
                 _write_tree(repo, env, tree, staging)
-                name = _prepare_codex_skill(staging, selection.allow_implicit_invocation)
+                name = _prepare_codex_skill(staging, selection)
                 prepared.append((selection, sha, staging, name))
             except (SyncError, OSError, UnicodeError) as error:
                 raise SyncError(f"{selection.url} at {selection.sha or 'HEAD'} ({selection.path}): {error}") from error

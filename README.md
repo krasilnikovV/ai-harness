@@ -1,90 +1,133 @@
 # AI Harness
 
-Restore a user-level Codex CLI skill set on macOS or Linux. The starter profile
-installs the complete bundle from
-[krasilnikovV/skills](https://github.com/krasilnikovV/skills/tree/2d0299c67aaf667be564171171bbeda6169f90fe)
-at one pinned commit. It includes `create-plan`, `design`, `domain-modeling`, `grill-with-docs`,
-`grilling`, `implement-slice`, `recommend-backlog-item`, `refine-backlog`,
-`review-backlog`, `save-deferred-work`, `tdd`, `update-project-docs`, and
-`verify-change`.
-The starter profile also installs Matt Pocock's
-[`to-spec`](https://github.com/mattpocock/skills/tree/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/engineering/to-spec)
-and
-[`handoff`](https://github.com/mattpocock/skills/tree/4cf254eb8ad1036500595515332f8b3030c25cce/skills/productivity/handoff)
-for manual invocation. Codex can select
-[`research`](https://github.com/mattpocock/skills/tree/0d74d01cbc64ca27778a49b38599f70c534e76a0/skills/engineering/research)
-automatically when the request calls for research. The workflow uses a
-background agent to read primary sources and save its findings in the project.
+AI Harness is a command-line tool for restoring your Codex skills on a new
+machine and setting up private project instructions in a separate Git
+repository. Use the same skill profile across projects and keep each project's
+instructions, specs, and plans alongside its code with their own Git history.
 
-## Install the starter set
+## Quick start
 
-With Git, Python 3.11 or newer, and uv installed, you can install Harness
-directly from GitHub without cloning the repository:
+Requires Git, Python 3.11 or newer, and uv on macOS or Linux. Make sure uv's
+tool bin directory (shown by `uv tool dir --bin`) is on your `PATH`.
 
 ```sh
 uv tool install 'git+https://github.com/krasilnikovV/ai-harness.git'
+ai-harness skills sync --dry-run
 ```
 
-You can also run `uv tool install .` from a checkout or install a built wheel
-with `uv tool install /path/to/ai_harness-0.1.0-py3-none-any.whl`.
-
-To update Harness from GitHub, run
-
-```sh
-uv tool install --reinstall 'git+https://github.com/krasilnikovV/ai-harness.git'
-```
-
-Then run this command from any directory:
+On a fresh setup, the preview lists the bundled skills as `install` actions,
+with a destination under `~/.agents/skills/` and a commit for each skill.
+On an existing setup, check the preview for replacements, removals, and local
+edits before applying it.
 
 ```sh
 ai-harness skills sync
 ```
 
-Harness fetches the skills from public Git, installs them in
-`$HOME/.agents/skills`, and reports the commit for each skill. Open a fresh
-Codex session to select a skill from the `$` picker. Keep the skills from
-`krasilnikovV/skills` at the same commit so they can find their bundled dependencies.
+Open a new Codex session and use the `$` picker to invoke an installed skill.
+The starter profile pins the [krasilnikovV/skills][skills-bundle] bundle to one
+commit and also includes Matt Pocock's `to-spec`, `research`, and `handoff`,
+plus adewale's `good-readme`. Codex can select `research` and `good-readme`
+automatically. See the [bundled starter profile](src/ai_harness/starter.toml)
+for the full list and exact revisions.
 
-When updating an older starter installation, run `ai-harness skills sync --dry-run`
-to preview skill additions, updates, and removals.
+[skills-bundle]: https://github.com/krasilnikovV/skills
 
-## Use a personal profile
+## Prepare private project instructions
 
-Save a TOML profile at `$HOME/.config/ai-harness/profile.toml` or select one
-explicitly with `ai-harness skills sync --profile /path/to/profile.toml`.
-Harness uses the explicit path first, then the personal profile, then the
-bundled starter profile. Each profile defines the entire desired set.
+Run this in the main working tree of an existing Git repository. For a new
+project, run `git init` first. Preparing a project works independently of
+skill sync.
+
+```sh
+ai-harness project prepare
+```
+
+Harness initializes a separate Git repository in `.private/`, writes starter
+instructions and settings for the backlog, issue tracker, triage labels, and
+domain docs, and links the root `AGENTS.md` to `.private/AGENTS.md`. It adds
+both paths to the main repository's local Git exclusions in `info/exclude` so
+ordinary `git add` skips them.
+
+Edit the starter instructions in `.private/AGENTS.md`. To reuse an existing
+private context in a fresh clone of the project, clone its repository into
+`.private/` before running `ai-harness project prepare` there. Rerunning the command
+preserves existing private instructions and settings. If another file or
+link already occupies the root `AGENTS.md` path, the command reports the
+conflict.
+
+## Use your own skill profile
+
+Save this example as `codex-profile.toml` in your current directory.
 
 ```toml
 [[skills]]
-url = "https://github.com/mattpocock/skills.git"
-path = "skills/engineering/tdd"
-sha = "1fffdf0c54d934d4cde43044cdf7477ec5284dfd"
+url = "https://github.com/adewale/good-readme.git"
+path = "skills/good-readme"
+sha = "17c42e29537ab9316339b73d57cbc74316cf01bd"
+allow_implicit_invocation = true
+description = "Use when creating, editing, or reviewing README files."
 ```
 
-Use a public HTTPS Git URL and add one `[[skills]]` entry per skill.
-Omit `sha` to follow the source's default branch. Set
-`allow_implicit_invocation = true` on an entry to let Codex select it
-automatically. When omitted, Harness preserves the source's setting and uses
-manual invocation if the source has no setting.
+```sh
+ai-harness skills sync --profile ./codex-profile.toml --dry-run
+```
 
-Run `ai-harness skills sync --dry-run` to preview affected paths and local
-changes. Sync replaces same-named manual installations and removes skills
-that Harness installed but the current profile omits. Set `skills = []` in
-your personal profile to remove all Harness-managed installations.
+The preview shows the changes needed to make `good-readme` the only
+Harness-managed skill. Review it, then rerun the command without
+`--dry-run` to apply the profile. Harness uses `--profile` first, then
+`~/.config/ai-harness/profile.toml`, then the bundled starter profile.
+
+| Field | What it controls |
+| --- | --- |
+| `url` | Required public HTTPS Git repository URL. |
+| `path` | Required path to the skill directory within the repository. |
+| `sha` | Full 40-character commit SHA. Omit it to follow the default branch. |
+| `allow_implicit_invocation` | Set to `true` to let Codex select the skill automatically or `false` for manual invocation. If omitted, Harness uses the source's setting when present and defaults to manual invocation. |
+| `description` | Optional description override that Codex uses to match tasks. |
+
+A profile describes the full desired set. Add one `[[skills]]` entry per
+skill. Sync can replace a same-named manual installation and removes
+Harness-managed skills omitted from the profile. Use `skills = []` to remove
+all Harness-managed skills. When changing the revision of the
+krasilnikovV/skills bundle, keep its entries on the same commit so their
+dependencies stay in sync.
 
 ## Disable Codex Apps and plugins
 
 ```sh
 ai-harness codex disable-plugins --dry-run
+```
+
+The preview shows the configuration file, the flag values, and the downloaded
+packages selected for removal. Close Codex CLI and JetBrains Air sessions
+before applying the changes.
+
+```sh
 ai-harness codex disable-plugins
 ```
 
-The preview shows the configuration path, both flag values, and the downloaded
-packages selected for removal. Close Codex CLI and JetBrains Air sessions before
-applying the changes.
+Harness sets `apps = false` and `plugins = false` in `[features]` in the
+user's `config.toml` under `CODEX_HOME` (defaults to `~/.codex`). It then
+removes downloaded packages from known remote marketplaces. If cleanup is
+interrupted, rerun the command to remove the remaining packages.
 
-Harness uses `CODEX_HOME` when set to a nonempty value and `~/.codex` otherwise.
-The command first sets `apps = false` and `plugins = false` in `[features]` in
-`config.toml`, then removes downloaded packages from known remote marketplaces.
-If cleanup is interrupted, run the command again to remove the remaining packages.
+## Update AI Harness
+
+Reinstall from GitHub to pick up the latest changes.
+
+```sh
+uv tool install --reinstall 'git+https://github.com/krasilnikovV/ai-harness.git'
+```
+
+Run `ai-harness skills sync --dry-run` to review any changes to the skill set
+before applying them.
+
+## Development
+
+From a checkout, use `uv tool install .` to install the local version and
+`uv run pytest` to run the test suite.
+
+## License
+
+[MIT License](LICENSE)
